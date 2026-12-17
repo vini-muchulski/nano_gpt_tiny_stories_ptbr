@@ -1,0 +1,31 @@
+{
+  "experiment": "01_translate_tinystories_200k",
+  "framework": "tensorflow 2.18.1",
+  "params": 957952,
+  "config": {
+    "d_model": 64,
+    "num_layers": 2,
+    "ffn_units": 128,
+    "num_heads": 4,
+    "vocab_size": 4096,
+    "max_source_length": 512,
+    "max_target_length": 512,
+    "batch_size": 8,
+    "epochs": 5,
+    "seed": 42
+  },
+  "splits": {
+    "train_pairs": 199200,
+    "discarded_train_pairs": 0,
+    "removed_train_overlap": 800,
+    "validation_pairs": 4950,
+    "discarded_validation_pairs": 0,
+    "removed_validation_overlap": 50,
+    "test_pairs": 21990,
+    "discarded_test_pairs": 0
+  },
+  "best_validation_loss": 0.958158552646637,
+  "test_loss": 0.9877,
+  "test_perplexity": 2.6851,
+  "test_accuracy": 0.7797
+}

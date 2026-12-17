@@ -1,0 +1,32 @@
+# Dados e artefatos pesados
+dataset/raw/
+dataset/processed/
+*.parquet
+*.arrow
+*.bin
+*.npy
+*.npz
+
+# Checkpoints e modelos treinados
+**/checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.tflite
+
+# Cache, Python e Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.cache/
+.pytest_cache/
+.venv/
+venv/
+.env
+
+# Logs e saídas temporárias
+*.log
+runs/
+wandb/
