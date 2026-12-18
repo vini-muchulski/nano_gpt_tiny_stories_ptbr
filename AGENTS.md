@@ -31,9 +31,10 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
    - Mesma arquitetura na H100 80GB, FP32 (sem BF16 e sem XLA), `BATCH_SIZE=128`, `WARMUP_STEPS=1000`, `20` épocas (`31.140` steps, `93.6s/época`).
    - Resultado (`results.json`): `best_val_loss=0.9955` (ép. 19), `test_loss=1.0140`, `test_perplexity=2.7565`, `test_accuracy=0.7653`.
    - *Conclusão:* ficou 5,1× mais rápido por época que o local, mas com 4× menos steps (`31k` vs `124,5k`).
-3. **`tensorflow_exp/dgx/dgx_02_translate_tinystories_200k_batch_optimization/` — PRONTO PARA RODAR NO DGX**
-   - Já configurado e validado (JSON + AST OK) com: `mixed_bfloat16`, `@tf.function(jit_compile=True)`, `drop_remainder=True` no treino, `optimizer.build(...)`, `masked_loss` com cast para `float32`, `step + 1.0` no Noam LR schedule, `BATCH_SIZE=64`, `EVAL_BATCH_SIZE=256`, `WARMUP_STEPS=2000`, `EPOCHS=40`, `EARLY_STOPPING_PATIENCE=5`.
-   - **Próxima ação imediata:** usuário faz push no GitHub Desktop → `git pull` no DGX → confirma GPU livre no `nvidia-smi` (`CUDA_VISIBLE_DEVICES`) → executa o treino → traz resultados (`results.json` + notebook) e atualiza a tabela do `README.md`.
+3. **`tensorflow_exp/dgx/dgx_02_translate_tinystories_200k_batch_optimization/` — CONCLUÍDO**
+   - Mesma arquitetura (`957.952` params) na H100 80GB com `mixed_bfloat16`, `@tf.function(jit_compile=True)`, `drop_remainder=True`, `optimizer.build(...)`, `masked_loss` em FP32, `step + 1.0` no Noam schedule, `BATCH_SIZE=64`, `EVAL_BATCH_SIZE=256`, `WARMUP_STEPS=2000`, `EPOCHS=40`, `EARLY_STOPPING_PATIENCE=5`.
+   - Resultado (`results.json`): `best_epoch=39` (`121.368` steps até o melhor checkpoint; `46.7s/época`, ~31 min nas 40 épocas), `best_val_loss=0.7676`, `test_loss=0.7957`, `test_perplexity=2.2159`, `test_accuracy=0.8145`.
+   - *Conclusão:* superou amplamente `local/01` (`-19,4%` na `test_loss`, `+3,48 pp` na acurácia) e `dgx_01` (4× mais steps/s na H100), com zero overfitting (`val 0.7676` vs `test 0.7957`).
 4. **Próximos experimentos planejados:**
    - `dgx_03`: corrigir decoder do tokenizador BPE (`ByteLevel` ou `Metaspace`), escalar modelo (`d_model=256`, `L=4..6`, `H=8`, `FFN=1024`, `vocab=8192+`) e incluir métrica `BLEU`/`chrF` (`sacrebleu`).
    - `pytorch_exp/`: iniciar experimentos de nanoGPT/PyTorch quando o usuário solicitar.
