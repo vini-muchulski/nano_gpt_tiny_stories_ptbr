@@ -14,7 +14,7 @@ dataset/processed/
 *.ckpt
 *.safetensors
 *.onnx
-*.tflite
+
 
 # Cache, Python e Jupyter
 __pycache__/

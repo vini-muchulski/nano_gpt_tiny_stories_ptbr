@@ -1,0 +1,1736 @@
+{
+  "experiment": "dgx_02_translate_tinystories_200k_batch_optimization",
+  "manifest": {
+    "experiment": "dgx_02_translate_tinystories_200k_batch_optimization",
+    "framework": "tensorflow 2.18.1",
+    "checkpoint_source": "/home/jovyan/work/Local/nano_gpt_tiny_stories_ptbr/export/dgx_tensorflow_exp_mini_model/dgx_02_translate_tinystories_200k_batch_optimization/dgx_02_translate_tinystories_200k_batch_optimization/checkpoints/transformer_200k_small_b64_bf16/ckpt-39",
+    "clean_weights_file": "transformer_ckpt39_fp32.weights.h5",
+    "completed_epochs": 39,
+    "best_validation_loss": 0.7676397562026978,
+    "params": 957952,
+    "model_config": {
+      "d_model": 64,
+      "num_layers": 2,
+      "ffn_units": 128,
+      "num_heads": 4,
+      "dropout_rate": 0.1,
+      "train_max_len": 512,
+      "vocab_size_en": 4096,
+      "vocab_size_pt": 4096,
+      "pad_id": 0,
+      "unk_id": 1,
+      "start_id": 2,
+      "end_id": 3
+    },
+    "calibration": {
+      "split": "train (Opção B, zero overlap com val/test)",
+      "num_samples": 200,
+      "steps_per_sample": 4,
+      "seed": 42
+    },
+    "sanity_check_keras_fp32": {
+      "L512": {
+        "loss": 0.7818,
+        "perplexity": 2.1855,
+        "token_accuracy": 0.8198
+      },
+      "L64": {
+        "loss": 0.9203,
+        "perplexity": 2.51,
+        "token_accuracy": 0.8187
+      }
+    },
+    "variants": {
+      "len64_fp32": {
+        "src_len": 64,
+        "tgt_len": 64,
+        "mask_value": -20.0,
+        "quant_mode": "fp32",
+        "decoder_type": "step",
+        "encoder": {
+          "file": "len64_fp32_encoder.tflite",
+          "size_kb": 1315.53,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "decoder": {
+          "file": "len64_fp32_decoder.tflite",
+          "size_kb": 2511.45,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "total_size_kb": 3826.98
+      },
+      "len64_dynamic_int8": {
+        "src_len": 64,
+        "tgt_len": 64,
+        "mask_value": -20.0,
+        "quant_mode": "dynamic_int8",
+        "decoder_type": "step",
+        "encoder": {
+          "file": "len64_dynamic_int8_encoder.tflite",
+          "size_kb": 366.71,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "decoder": {
+          "file": "len64_dynamic_int8_decoder.tflite",
+          "size_kb": 752.95,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "total_size_kb": 1119.66
+      },
+      "len64_w8a8_safe": {
+        "src_len": 64,
+        "tgt_len": 64,
+        "mask_value": -20.0,
+        "quant_mode": "w8a8",
+        "decoder_type": "step",
+        "encoder": {
+          "file": "len64_w8a8_safe_encoder.tflite",
+          "size_kb": 367.2,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "decoder": {
+          "file": "len64_w8a8_safe_decoder.tflite",
+          "size_kb": 797.02,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "total_size_kb": 1164.22
+      },
+      "len64_w8a16_safe": {
+        "src_len": 64,
+        "tgt_len": 64,
+        "mask_value": -20.0,
+        "quant_mode": "w8a16",
+        "decoder_type": "step",
+        "encoder": {
+          "file": "len64_w8a16_safe_encoder.tflite",
+          "size_kb": 640.46,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "decoder": {
+          "file": "len64_w8a16_safe_decoder.tflite",
+          "size_kb": 1130.06,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "total_size_kb": 1770.52
+      },
+      "len64_w8a8_naive_1e9": {
+        "src_len": 64,
+        "tgt_len": 64,
+        "mask_value": -1000000000.0,
+        "quant_mode": "w8a8",
+        "decoder_type": "step",
+        "encoder": {
+          "file": "len64_w8a8_naive_1e9_encoder.tflite",
+          "size_kb": 367.2,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "decoder": {
+          "file": "len64_w8a8_naive_1e9_decoder.tflite",
+          "size_kb": 797.02,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "total_size_kb": 1164.22
+      },
+      "len64_fullseq_w8a8": {
+        "src_len": 64,
+        "tgt_len": 64,
+        "mask_value": -20.0,
+        "quant_mode": "w8a8",
+        "decoder_type": "fullseq",
+        "encoder": {
+          "file": "len64_fullseq_w8a8_encoder.tflite",
+          "size_kb": 367.2,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "decoder": {
+          "file": "len64_fullseq_w8a8_decoder.tflite",
+          "size_kb": 795.99,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "total_size_kb": 1163.19
+      },
+      "len128_w8a8_safe": {
+        "src_len": 128,
+        "tgt_len": 128,
+        "mask_value": -20.0,
+        "quant_mode": "w8a8",
+        "decoder_type": "step",
+        "encoder": {
+          "file": "len128_w8a8_safe_encoder.tflite",
+          "size_kb": 371.2,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "decoder": {
+          "file": "len128_w8a8_safe_decoder.tflite",
+          "size_kb": 813.02,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "total_size_kb": 1184.22
+      },
+      "len128_w8a16_safe": {
+        "src_len": 128,
+        "tgt_len": 128,
+        "mask_value": -20.0,
+        "quant_mode": "w8a16",
+        "decoder_type": "step",
+        "encoder": {
+          "file": "len128_w8a16_safe_encoder.tflite",
+          "size_kb": 648.46,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "decoder": {
+          "file": "len128_w8a16_safe_decoder.tflite",
+          "size_kb": 1162.06,
+          "strict_opset": true,
+          "fallback_reason": null
+        },
+        "total_size_kb": 1810.52
+      }
+    }
+  },
+  "eval_config": {
+    "eval_tf_samples": 120,
+    "eval_gen_samples": 40,
+    "latency_runs": 40,
+    "seed": 42
+  },
+  "keras_fp32_references": {
+    "64": {
+      "tf_metrics": {
+        "loss": 1.0026,
+        "perplexity": 2.7252,
+        "token_accuracy": 0.8106,
+        "tokens_evaluated": 7560
+      },
+      "gen_metrics": {
+        "bleu": 65.68,
+        "chrf": 78.96
+      }
+    },
+    "128": {
+      "tf_metrics": {
+        "loss": 0.9203,
+        "perplexity": 2.51,
+        "token_accuracy": 0.807,
+        "tokens_evaluated": 15024
+      },
+      "gen_metrics": {
+        "bleu": 64.13,
+        "chrf": 79.05
+      }
+    }
+  },
+  "variants": {
+    "len64_fp32": {
+      "inspection": {
+        "encoder": {
+          "file": "len64_fp32_encoder.tflite",
+          "size_kb": 1315.53,
+          "inputs": [
+            {
+              "name": "serving_default_source_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 124,
+          "largest_activation_kb": 64.0,
+          "est_min_arena_kb": 192.0,
+          "total_ops": 81,
+          "op_counts": {
+            "GATHER": 1,
+            "MUL": 15,
+            "ADD": 15,
+            "FULLY_CONNECTED": 12,
+            "RESHAPE": 8,
+            "TRANSPOSE": 8,
+            "BATCH_MATMUL": 4,
+            "SOFTMAX": 2,
+            "MEAN": 8,
+            "SUB": 4,
+            "RSQRT": 4
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        },
+        "decoder": {
+          "file": "len64_fp32_decoder.tflite",
+          "size_kb": 2511.45,
+          "inputs": [
+            {
+              "name": "serving_default_decoder_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_cross_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_outputs:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_step_idx:0",
+              "shape": [
+                1
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 206,
+          "largest_activation_kb": 64.0,
+          "est_min_arena_kb": 192.0,
+          "total_ops": 138,
+          "op_counts": {
+            "GATHER": 2,
+            "FULLY_CONNECTED": 21,
+            "RESHAPE": 17,
+            "MUL": 23,
+            "ADD": 23,
+            "TRANSPOSE": 16,
+            "BATCH_MATMUL": 8,
+            "SOFTMAX": 4,
+            "MEAN": 12,
+            "SUB": 6,
+            "RSQRT": 6
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        }
+      },
+      "evaluation": {
+        "status": "OK",
+        "tf_metrics": {
+          "loss": 1.003,
+          "perplexity": 2.7265,
+          "token_accuracy": 0.8102,
+          "tokens_evaluated": 7560
+        },
+        "gen_metrics": {
+          "bleu": 65.68,
+          "chrf": 78.97
+        }
+      },
+      "latency_host": {
+        "enc_ms_mean": 0.175,
+        "dec_step_ms_mean": 0.311,
+        "est_32tok_total_ms": 10.1
+      }
+    },
+    "len64_dynamic_int8": {
+      "inspection": {
+        "encoder": {
+          "file": "len64_dynamic_int8_encoder.tflite",
+          "size_kb": 366.71,
+          "inputs": [
+            {
+              "name": "serving_default_source_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 125,
+          "largest_activation_kb": 64.0,
+          "est_min_arena_kb": 192.0,
+          "total_ops": 82,
+          "op_counts": {
+            "GATHER": 1,
+            "DEQUANTIZE": 1,
+            "MUL": 15,
+            "ADD": 15,
+            "FULLY_CONNECTED": 12,
+            "RESHAPE": 8,
+            "TRANSPOSE": 8,
+            "BATCH_MATMUL": 4,
+            "SOFTMAX": 2,
+            "MEAN": 8,
+            "SUB": 4,
+            "RSQRT": 4
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        },
+        "decoder": {
+          "file": "len64_dynamic_int8_decoder.tflite",
+          "size_kb": 752.95,
+          "inputs": [
+            {
+              "name": "serving_default_decoder_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_cross_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_outputs:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_step_idx:0",
+              "shape": [
+                1
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 207,
+          "largest_activation_kb": 64.0,
+          "est_min_arena_kb": 192.0,
+          "total_ops": 139,
+          "op_counts": {
+            "GATHER": 2,
+            "DEQUANTIZE": 1,
+            "FULLY_CONNECTED": 21,
+            "RESHAPE": 17,
+            "MUL": 23,
+            "ADD": 23,
+            "TRANSPOSE": 16,
+            "BATCH_MATMUL": 8,
+            "SOFTMAX": 4,
+            "MEAN": 12,
+            "SUB": 6,
+            "RSQRT": 6
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        }
+      },
+      "evaluation": {
+        "status": "OK",
+        "tf_metrics": {
+          "loss": 1.0125,
+          "perplexity": 2.7525,
+          "token_accuracy": 0.8063,
+          "tokens_evaluated": 7560
+        },
+        "gen_metrics": {
+          "bleu": 64.78,
+          "chrf": 78.01
+        }
+      },
+      "latency_host": {
+        "enc_ms_mean": 0.215,
+        "dec_step_ms_mean": 0.366,
+        "est_32tok_total_ms": 11.9
+      }
+    },
+    "len64_w8a8_safe": {
+      "inspection": {
+        "encoder": {
+          "file": "len64_w8a8_safe_encoder.tflite",
+          "size_kb": 367.2,
+          "inputs": [
+            {
+              "name": "serving_default_source_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 158,
+          "largest_activation_kb": 16.0,
+          "est_min_arena_kb": 72.0,
+          "total_ops": 83,
+          "op_counts": {
+            "QUANTIZE": 1,
+            "GATHER": 1,
+            "MUL": 15,
+            "ADD": 15,
+            "FULLY_CONNECTED": 12,
+            "RESHAPE": 8,
+            "TRANSPOSE": 8,
+            "BATCH_MATMUL": 4,
+            "SOFTMAX": 2,
+            "MEAN": 8,
+            "SUB": 4,
+            "RSQRT": 4,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        },
+        "decoder": {
+          "file": "len64_w8a8_safe_decoder.tflite",
+          "size_kb": 797.02,
+          "inputs": [
+            {
+              "name": "serving_default_decoder_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_cross_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_outputs:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_step_idx:0",
+              "shape": [
+                1
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 261,
+          "largest_activation_kb": 16.0,
+          "est_min_arena_kb": 72.0,
+          "total_ops": 141,
+          "op_counts": {
+            "QUANTIZE": 2,
+            "GATHER": 2,
+            "FULLY_CONNECTED": 21,
+            "RESHAPE": 17,
+            "MUL": 23,
+            "ADD": 23,
+            "TRANSPOSE": 16,
+            "BATCH_MATMUL": 8,
+            "SOFTMAX": 4,
+            "MEAN": 12,
+            "SUB": 6,
+            "RSQRT": 6,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        }
+      },
+      "evaluation": {
+        "status": "OK",
+        "tf_metrics": {
+          "loss": 1.3167,
+          "perplexity": 3.731,
+          "token_accuracy": 0.7365,
+          "tokens_evaluated": 7560
+        },
+        "gen_metrics": {
+          "bleu": 51.06,
+          "chrf": 68.99
+        }
+      },
+      "latency_host": {
+        "enc_ms_mean": 0.475,
+        "dec_step_ms_mean": 0.787,
+        "est_32tok_total_ms": 25.7
+      }
+    },
+    "len64_w8a16_safe": {
+      "inspection": {
+        "encoder": {
+          "file": "len64_w8a16_safe_encoder.tflite",
+          "size_kb": 640.46,
+          "inputs": [
+            {
+              "name": "serving_default_source_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 158,
+          "largest_activation_kb": 32.0,
+          "est_min_arena_kb": 112.0,
+          "total_ops": 83,
+          "op_counts": {
+            "QUANTIZE": 1,
+            "GATHER": 1,
+            "MUL": 15,
+            "ADD": 15,
+            "FULLY_CONNECTED": 12,
+            "RESHAPE": 8,
+            "TRANSPOSE": 8,
+            "BATCH_MATMUL": 4,
+            "SOFTMAX": 2,
+            "MEAN": 8,
+            "SUB": 4,
+            "RSQRT": 4,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        },
+        "decoder": {
+          "file": "len64_w8a16_safe_decoder.tflite",
+          "size_kb": 1130.06,
+          "inputs": [
+            {
+              "name": "serving_default_decoder_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_cross_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_outputs:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_step_idx:0",
+              "shape": [
+                1
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 261,
+          "largest_activation_kb": 32.0,
+          "est_min_arena_kb": 112.0,
+          "total_ops": 141,
+          "op_counts": {
+            "QUANTIZE": 2,
+            "GATHER": 2,
+            "FULLY_CONNECTED": 21,
+            "RESHAPE": 17,
+            "MUL": 23,
+            "ADD": 23,
+            "TRANSPOSE": 16,
+            "BATCH_MATMUL": 8,
+            "SOFTMAX": 4,
+            "MEAN": 12,
+            "SUB": 6,
+            "RSQRT": 6,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        }
+      },
+      "evaluation": {
+        "status": "OK",
+        "tf_metrics": {
+          "loss": 13.9157,
+          "perplexity": 1105401.4891,
+          "token_accuracy": 0.0138,
+          "tokens_evaluated": 7560
+        },
+        "gen_metrics": {
+          "bleu": 0.04,
+          "chrf": 1.95
+        }
+      },
+      "latency_host": {
+        "enc_ms_mean": 2.515,
+        "dec_step_ms_mean": 4.08,
+        "est_32tok_total_ms": 133.1
+      }
+    },
+    "len64_w8a8_naive_1e9": {
+      "inspection": {
+        "encoder": {
+          "file": "len64_w8a8_naive_1e9_encoder.tflite",
+          "size_kb": 367.2,
+          "inputs": [
+            {
+              "name": "serving_default_source_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 158,
+          "largest_activation_kb": 16.0,
+          "est_min_arena_kb": 72.0,
+          "total_ops": 83,
+          "op_counts": {
+            "QUANTIZE": 1,
+            "GATHER": 1,
+            "MUL": 15,
+            "ADD": 15,
+            "FULLY_CONNECTED": 12,
+            "RESHAPE": 8,
+            "TRANSPOSE": 8,
+            "BATCH_MATMUL": 4,
+            "SOFTMAX": 2,
+            "MEAN": 8,
+            "SUB": 4,
+            "RSQRT": 4,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        },
+        "decoder": {
+          "file": "len64_w8a8_naive_1e9_decoder.tflite",
+          "size_kb": 797.02,
+          "inputs": [
+            {
+              "name": "serving_default_decoder_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_cross_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_outputs:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_step_idx:0",
+              "shape": [
+                1
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 261,
+          "largest_activation_kb": 16.0,
+          "est_min_arena_kb": 72.0,
+          "total_ops": 141,
+          "op_counts": {
+            "QUANTIZE": 2,
+            "GATHER": 2,
+            "FULLY_CONNECTED": 21,
+            "RESHAPE": 17,
+            "MUL": 23,
+            "ADD": 23,
+            "TRANSPOSE": 16,
+            "BATCH_MATMUL": 8,
+            "SOFTMAX": 4,
+            "MEAN": 12,
+            "SUB": 6,
+            "RSQRT": 6,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        }
+      },
+      "evaluation": {
+        "status": "OK",
+        "tf_metrics": {
+          "loss": 4.4449,
+          "perplexity": 85.1877,
+          "token_accuracy": 0.3152,
+          "tokens_evaluated": 7560
+        },
+        "gen_metrics": {
+          "bleu": 19.98,
+          "chrf": 43.83
+        }
+      },
+      "latency_host": {
+        "enc_ms_mean": 0.473,
+        "dec_step_ms_mean": 0.789,
+        "est_32tok_total_ms": 25.7
+      }
+    },
+    "len64_fullseq_w8a8": {
+      "inspection": {
+        "encoder": {
+          "file": "len64_fullseq_w8a8_encoder.tflite",
+          "size_kb": 367.2,
+          "inputs": [
+            {
+              "name": "serving_default_source_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 158,
+          "largest_activation_kb": 16.0,
+          "est_min_arena_kb": 72.0,
+          "total_ops": 83,
+          "op_counts": {
+            "QUANTIZE": 1,
+            "GATHER": 1,
+            "MUL": 15,
+            "ADD": 15,
+            "FULLY_CONNECTED": 12,
+            "RESHAPE": 8,
+            "TRANSPOSE": 8,
+            "BATCH_MATMUL": 4,
+            "SOFTMAX": 2,
+            "MEAN": 8,
+            "SUB": 4,
+            "RSQRT": 4,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        },
+        "decoder": {
+          "file": "len64_fullseq_w8a8_decoder.tflite",
+          "size_kb": 795.99,
+          "inputs": [
+            {
+              "name": "serving_default_decoder_ids:0",
+              "shape": [
+                1,
+                64
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_cross_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_outputs:0",
+              "shape": [
+                1,
+                64,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                64,
+                4096
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 254,
+          "largest_activation_kb": 1024.0,
+          "est_min_arena_kb": 2592.0,
+          "total_ops": 137,
+          "op_counts": {
+            "QUANTIZE": 2,
+            "GATHER": 1,
+            "FULLY_CONNECTED": 21,
+            "RESHAPE": 16,
+            "MUL": 22,
+            "ADD": 22,
+            "TRANSPOSE": 16,
+            "BATCH_MATMUL": 8,
+            "SOFTMAX": 4,
+            "MEAN": 12,
+            "SUB": 6,
+            "RSQRT": 6,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        }
+      },
+      "evaluation": {
+        "status": "OK",
+        "tf_metrics": {
+          "loss": 1.365,
+          "perplexity": 3.9156,
+          "token_accuracy": 0.7333,
+          "tokens_evaluated": 7560
+        },
+        "gen_metrics": {
+          "bleu": 50.35,
+          "chrf": 68.01
+        }
+      },
+      "latency_host": {
+        "enc_ms_mean": 0.474,
+        "dec_step_ms_mean": 1.165,
+        "est_32tok_total_ms": 37.8
+      }
+    },
+    "len128_w8a8_safe": {
+      "inspection": {
+        "encoder": {
+          "file": "len128_w8a8_safe_encoder.tflite",
+          "size_kb": 371.2,
+          "inputs": [
+            {
+              "name": "serving_default_source_ids:0",
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                128
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                128,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 158,
+          "largest_activation_kb": 64.0,
+          "est_min_arena_kb": 192.0,
+          "total_ops": 83,
+          "op_counts": {
+            "QUANTIZE": 1,
+            "GATHER": 1,
+            "MUL": 15,
+            "ADD": 15,
+            "FULLY_CONNECTED": 12,
+            "RESHAPE": 8,
+            "TRANSPOSE": 8,
+            "BATCH_MATMUL": 4,
+            "SOFTMAX": 2,
+            "MEAN": 8,
+            "SUB": 4,
+            "RSQRT": 4,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        },
+        "decoder": {
+          "file": "len128_w8a8_safe_decoder.tflite",
+          "size_kb": 813.02,
+          "inputs": [
+            {
+              "name": "serving_default_decoder_ids:0",
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_cross_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                128
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_outputs:0",
+              "shape": [
+                1,
+                128,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_step_idx:0",
+              "shape": [
+                1
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 261,
+          "largest_activation_kb": 64.0,
+          "est_min_arena_kb": 192.0,
+          "total_ops": 141,
+          "op_counts": {
+            "QUANTIZE": 2,
+            "GATHER": 2,
+            "FULLY_CONNECTED": 21,
+            "RESHAPE": 17,
+            "MUL": 23,
+            "ADD": 23,
+            "TRANSPOSE": 16,
+            "BATCH_MATMUL": 8,
+            "SOFTMAX": 4,
+            "MEAN": 12,
+            "SUB": 6,
+            "RSQRT": 6,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        }
+      },
+      "evaluation": {
+        "status": "OK",
+        "tf_metrics": {
+          "loss": 1.5029,
+          "perplexity": 4.4947,
+          "token_accuracy": 0.6849,
+          "tokens_evaluated": 15024
+        },
+        "gen_metrics": {
+          "bleu": 41.75,
+          "chrf": 63.91
+        }
+      },
+      "latency_host": {
+        "enc_ms_mean": 1.076,
+        "dec_step_ms_mean": 1.968,
+        "est_32tok_total_ms": 64.0
+      }
+    },
+    "len128_w8a16_safe": {
+      "inspection": {
+        "encoder": {
+          "file": "len128_w8a16_safe_encoder.tflite",
+          "size_kb": 648.46,
+          "inputs": [
+            {
+              "name": "serving_default_source_ids:0",
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                128
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                128,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 158,
+          "largest_activation_kb": 128.0,
+          "est_min_arena_kb": 352.0,
+          "total_ops": 83,
+          "op_counts": {
+            "QUANTIZE": 1,
+            "GATHER": 1,
+            "MUL": 15,
+            "ADD": 15,
+            "FULLY_CONNECTED": 12,
+            "RESHAPE": 8,
+            "TRANSPOSE": 8,
+            "BATCH_MATMUL": 4,
+            "SOFTMAX": 2,
+            "MEAN": 8,
+            "SUB": 4,
+            "RSQRT": 4,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        },
+        "decoder": {
+          "file": "len128_w8a16_safe_decoder.tflite",
+          "size_kb": 1162.06,
+          "inputs": [
+            {
+              "name": "serving_default_decoder_ids:0",
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_cross_attn_bias:0",
+              "shape": [
+                1,
+                1,
+                1,
+                128
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_encoder_outputs:0",
+              "shape": [
+                1,
+                128,
+                64
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            },
+            {
+              "name": "serving_default_step_idx:0",
+              "shape": [
+                1
+              ],
+              "dtype": "int32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "PartitionedCall:0",
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "float32",
+              "quant": [
+                0.0,
+                0
+              ]
+            }
+          ],
+          "num_tensors": 261,
+          "largest_activation_kb": 128.0,
+          "est_min_arena_kb": 352.0,
+          "total_ops": 141,
+          "op_counts": {
+            "QUANTIZE": 2,
+            "GATHER": 2,
+            "FULLY_CONNECTED": 21,
+            "RESHAPE": 17,
+            "MUL": 23,
+            "ADD": 23,
+            "TRANSPOSE": 16,
+            "BATCH_MATMUL": 8,
+            "SOFTMAX": 4,
+            "MEAN": 12,
+            "SUB": 6,
+            "RSQRT": 6,
+            "DEQUANTIZE": 1
+          },
+          "extended_tflm_ops": [
+            "BATCH_MATMUL",
+            "GATHER",
+            "RSQRT"
+          ],
+          "unsupported_tflm_ops": []
+        }
+      },
+      "evaluation": {
+        "status": "OK",
+        "tf_metrics": {
+          "loss": 17.2695,
+          "perplexity": 31626468.1564,
+          "token_accuracy": 0.0002,
+          "tokens_evaluated": 15024
+        },
+        "gen_metrics": {
+          "bleu": 0.02,
+          "chrf": 6.31
+        }
+      },
+      "latency_host": {
+        "enc_ms_mean": 6.912,
+        "dec_step_ms_mean": 12.193,
+        "est_32tok_total_ms": 397.1
+      }
+    }
+  }
+}

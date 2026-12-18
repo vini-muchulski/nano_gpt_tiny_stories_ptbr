@@ -11,6 +11,7 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
 - `tensorflow_exp/dgx/`: experimentos TensorFlow/Keras executados em servidor remoto **DGX (6× H100 80GB HBM3)**.
   - **Atenção:** o agente **não tem acesso direto** ao servidor DGX. O fluxo de trabalho é: editar/preparar o código localmente → usuário faz commit/push via GitHub Desktop e `git pull` no DGX → após o treino, o usuário baixa esporadicamente um `.zip` do DGX e atualiza os arquivos em `tensorflow_exp/dgx/`.
 - `pytorch_exp/`: reservado para futuros experimentos em PyTorch (nanoGPT / modelos modernos). **Não criar arquivos ali sem solicitação explícita.**
+- `export/`: pipelines **100% autocontidas** de exportação e quantização para embarque (ex.: `export/dgx_tensorflow_exp_mini_model/dgx_02_translate_tinystories_200k_batch_optimization/`). Não deve buscar código/pesos/tokenizers fora da própria pasta de exportação (apenas o dataset compartilhado em `dataset/raw/`). Separar sempre em `export_tflite.ipynb` (conversão + manifesto) e `evaluate_tflite.ipynb` (auditoria, benchmarks e traduções).
 - `archive/`: tentativas e notebooks antigos preservados apenas como referência histórica; nunca importar em experimentos ativos.
 
 ---
@@ -35,7 +36,13 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
    - Mesma arquitetura (`957.952` params) na H100 80GB com `mixed_bfloat16`, `@tf.function(jit_compile=True)`, `drop_remainder=True`, `optimizer.build(...)`, `masked_loss` em FP32, `step + 1.0` no Noam schedule, `BATCH_SIZE=64`, `EVAL_BATCH_SIZE=256`, `WARMUP_STEPS=2000`, `EPOCHS=40`, `EARLY_STOPPING_PATIENCE=5`.
    - Resultado (`results.json`): `best_epoch=39` (`121.368` steps até o melhor checkpoint; `46.7s/época`, ~31 min nas 40 épocas), `best_val_loss=0.7676`, `test_loss=0.7957`, `test_perplexity=2.2159`, `test_accuracy=0.8145`.
    - *Conclusão:* superou amplamente `local/01` (`-19,4%` na `test_loss`, `+3,48 pp` na acurácia) e `dgx_01` (4× mais steps/s na H100), com zero overfitting (`val 0.7676` vs `test 0.7957`).
-4. **Próximos experimentos planejados:**
+4. **`export/dgx_tensorflow_exp_mini_model/dgx_02_translate_tinystories_200k_batch_optimization/` — CONCLUÍDO (Pronto para ESP32-S3 via LittleFS)**
+   - Separado em `export_tflite.ipynb` (exporta 8 variantes + `transformer_ckpt39_fp32.weights.h5` + `export_manifest.json`) e `evaluate_tflite.ipynb` (auditoria ESP32-S3, métricas no teste oficial, traduções e `evaluation_report.json`).
+   - **Vencedor Full INT8 (`len64_w8a8_safe`):** `367 KB` (Encoder) + `797 KB` (Decoder) = **`1,13 MB` Flash**, maior ativação **`16 KB`** (arena est. `~72 KB`), **13 opcodes TFLM limpos**, `Test Loss 1.3167`, `Acc 73.65%`, `BLEU 51.06`, `chrF 68.99`.
+   - **Alternativa W8A32 (`len64_dynamic_int8`):** **`1,09 MB` Flash**, arena est. `~192 KB`, `Test Loss 1.0125`, `Acc 80.63%`, `BLEU 64.78` (99,5% do FP32).
+   - **Decisão de deploy:** subir os `.tflite` (+ tokenizadores) no **ESP32-S3 via partição LittleFS** (headers `.h` desabilitados por padrão em `evaluate_tflite.ipynb`).
+5. **Próximos passos planejados:**
+   - Firmware ESP32-S3 (ESP-IDF + `esp-tflite-micro` + LittleFS + tokenizador BPE leve em C) carregando `len64_w8a8_safe_{encoder,decoder}.tflite`.
    - `dgx_03`: corrigir decoder do tokenizador BPE (`ByteLevel` ou `Metaspace`), escalar modelo (`d_model=256`, `L=4..6`, `H=8`, `FFN=1024`, `vocab=8192+`) e incluir métrica `BLEU`/`chrF` (`sacrebleu`).
    - `pytorch_exp/`: iniciar experimentos de nanoGPT/PyTorch quando o usuário solicitar.
 
@@ -65,6 +72,12 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
   - Usar `drop_remainder=True` apenas no `train_dataset` (evita recompilação XLA no último batch parcial, preservando 100% dos exemplos na validação/teste).
 - **Download do Hugging Face (`httpx2` + `brotli`):** em containers com `brotli` antigo, `snapshot_download` falha com `TypeError: process() takes no keyword arguments`; passar `headers={"Accept-Encoding": "gzip, deflate"}` ou atualizar `brotli`. O dataset é público e pode ser baixado sem `HF_TOKEN`.
 - **Decodificação BPE atual:** `Whitespace()` sem decoder BPE produz espaços artificiais entre subpalavras (`"desco brin do"`, `"estátua ."`). Usar `ByteLevel` ou `Metaspace` (pre-tokenizer + decoder) a partir dos próximos tokenizadores.
+- **Exportação TFLite / TFLite Micro (Keras 3 / TF 2.18 → ESP32-S3):**
+  - **Restauração de `tf.train.Checkpoint` no Keras 3:** o checkpoint do `dgx_02` gravou os pesos treináveis sob `optimizer/_trainable_variables/...`; sempre construir `Adam` + `optimizer.build(transformer.trainable_variables)` antes do `.restore()`, validar com `assert sanity_loss < 1.5` e salvar uma cópia limpa em `.weights.h5`.
+  - **Pesos congelados em `tf.constant`:** referenciar camadas Keras 3 em `tf.Module` gera `READ_VARIABLE` vazios no `SavedModel`/TFLite; extrair pesos via `layer.get_weights()` como `tf.constant` e usar `Dense` 2D para fundir em `FULLY_CONNECTED`.
+  - **Máscara de atenção em Full INT8:** **nunca** usar `-1e9` (colapsa a quantização para `acc=31.5%`, `BLEU=20`); usar `-20.0` (`acc=73.7%`, `BLEU=51.1`).
+  - **`LayerNorm` e `W8A16`:** substituir `tf.math.squared_difference` por `diff = x - mean; diff * diff` (elimina `SQUARED_DIFFERENCE`). Evitar `W8A16` (`INT16X8`) neste Transformer — ativações INT16 simétricas (`zero_point=0`) colapsam numericamente no `LayerNorm`/`RSQRT`/`BatchMatMul`.
+  - **Decoder Step (`gather(axis=0)` antes do `Dense(4096)`):** reduz a Tensor Arena estimada de `2.592 KB → 72 KB` (36× menos RAM) e elimina `MATRIX_BAND_PART`/ops dinâmicos.
 
 ---
 
