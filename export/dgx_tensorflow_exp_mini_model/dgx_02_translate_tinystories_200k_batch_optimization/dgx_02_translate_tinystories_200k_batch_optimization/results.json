@@ -1,0 +1,42 @@
+{
+  "experiment": "dgx_02_translate_tinystories_200k_batch_optimization",
+  "framework": "tensorflow 2.18.1",
+  "params": 957952,
+  "config": {
+    "d_model": 64,
+    "num_layers": 2,
+    "ffn_units": 128,
+    "num_heads": 4,
+    "vocab_size": 4096,
+    "max_source_length": 512,
+    "max_target_length": 512,
+    "batch_size": 64,
+    "eval_batch_size": 256,
+    "warmup_steps": 2000,
+    "epochs": 40,
+    "early_stopping_patience": 5,
+    "mixed_precision": "mixed_bfloat16",
+    "jit_compile": true,
+    "seed": 42
+  },
+  "training": {
+    "steps_per_epoch": 3112,
+    "epochs_ran": 39,
+    "best_epoch": 39,
+    "total_steps": 121368
+  },
+  "splits": {
+    "train_pairs": 199200,
+    "discarded_train_pairs": 0,
+    "removed_train_overlap": 800,
+    "validation_pairs": 4950,
+    "discarded_validation_pairs": 0,
+    "removed_validation_overlap": 50,
+    "test_pairs": 21990,
+    "discarded_test_pairs": 0
+  },
+  "best_validation_loss": 0.7676397562026978,
+  "test_loss": 0.7957,
+  "test_perplexity": 2.2159,
+  "test_accuracy": 0.8145
+}
