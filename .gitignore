@@ -28,5 +28,6 @@ venv/
 
 # Logs e saídas temporárias
 *.log
+*.zip
 runs/
 wandb/

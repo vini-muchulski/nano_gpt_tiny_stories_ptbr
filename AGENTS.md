@@ -1,38 +1,74 @@
-# AGENTS.md — Guia e Convenções do Repositório
+# AGENTS.md — Guia, Estado Atual e Convenções do Repositório
 
-Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`](https://huggingface.co/datasets/DominuZ/TinyStories-pt-BR) (colunas `text_en` e `text`, em Parquet), organizado para manter experimentos em **TensorFlow** e **PyTorch** completamente isolados e reprodutíveis.
+Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`](https://huggingface.co/datasets/DominuZ/TinyStories-pt-BR) (colunas `text_en` e `text`, em Parquet), versionado em `https://github.com/vini-muchulski/nano_gpt_tiny_stories_ptbr.git` (branch `main`).
 
-## Estrutura e Responsabilidades
-- `dataset/raw/TinyStories-pt-BR/data/`: Parquets originais baixados do Hugging Face (`train-*.parquet` ~2,11M linhas; `validation-*.parquet` ~21.990 linhas), compartilhados entre `tensorflow_exp/` e `pytorch_exp/`. **Nunca versionar no Git.**
+---
+
+## 1. Estrutura e Responsabilidades
+- `dataset/raw/TinyStories-pt-BR/data/`: 9 shards Parquet originais (`train-00000..00007` ~2,11M linhas; `validation-00000` 21.990 linhas), compartilhados entre `tensorflow_exp/` e `pytorch_exp/`. **Nunca versionar no Git.**
 - `dataset/processed/`: dados pré-processados/tokenizados compartilhados. **Nunca versionar no Git.**
-- `tensorflow_exp/`: experimentos em TensorFlow/Keras, autocontidos em pastas numeradas (ex.: `tensorflow_exp/01_translate_tinystories_200k/` contendo `model.py`, `tokenizers/`, notebook de treino e `results.json`).
-- `pytorch_exp/`: reservado para experimentos em PyTorch (nanoGPT e arquiteturas modernas). Não criar arquivos de exemplo ali sem solicitação explícita.
-- `archive/`: códigos e notebooks antigos preservados apenas como referência histórica; não misturar nem importar em experimentos ativos.
+- `tensorflow_exp/local/`: experimentos TensorFlow/Keras executados na máquina local do usuário (**RTX 3090 24 GB**).
+- `tensorflow_exp/dgx/`: experimentos TensorFlow/Keras executados em servidor remoto **DGX (6× H100 80GB HBM3)**.
+  - **Atenção:** o agente **não tem acesso direto** ao servidor DGX. O fluxo de trabalho é: editar/preparar o código localmente → usuário faz commit/push via GitHub Desktop e `git pull` no DGX → após o treino, o usuário baixa esporadicamente um `.zip` do DGX e atualiza os arquivos em `tensorflow_exp/dgx/`.
+- `pytorch_exp/`: reservado para futuros experimentos em PyTorch (nanoGPT / modelos modernos). **Não criar arquivos ali sem solicitação explícita.**
+- `archive/`: tentativas e notebooks antigos preservados apenas como referência histórica; nunca importar em experimentos ativos.
 
-## Ambiente de Execução
-- Os experimentos rodam em **containers Docker separados** (um para TensorFlow+CUDA e outro para PyTorch+CUDA) sobre GPU NVIDIA RTX 3090 (24 GB, compute capability 8.6).
-- O Python do host não possui necessariamente `tensorflow`, `torch`, `pyarrow` ou `tokenizers` instalados — não assumir disponibilidade de libs de ML fora do container.
-- Manter cada experimento autocontido nas dependências do seu framework (não misturar imports de TensorFlow em `pytorch_exp/` nem de PyTorch em `tensorflow_exp/`).
+---
 
-## Protocolo Científico dos Experimentos
-- **Splits sem vazamento (Opção B):**
+## 2. Ambientes de Execução
+- **Máquina Local:** containers Docker separados para TensorFlow+CUDA (`tf 2.18.1`) e PyTorch+CUDA em GPU **NVIDIA RTX 3090 (24 GB, CC 8.6)**. O Python do host não possui necessariamente `tensorflow`, `torch`, `pyarrow` ou `tokenizers`.
+- **Servidor DGX remoto:** ambiente Conda `tf218_gpu` (`Python 3.11`, `tensorflow[and-cuda]==2.18.*`, `tokenizers==0.23.3`, `pyarrow`, `sacrebleu`, `ipywidgets`, kernel Jupyter `Python 3.11 (tf218_gpu)`) sobre **6× NVIDIA H100 80GB HBM3** compartilhadas com outros usuários.
+- Manter `tensorflow_exp/` e `pytorch_exp/` 100% isolados em dependências.
+
+---
+
+## 3. Estado Atual e Handoff (onde paramos)
+1. **`tensorflow_exp/local/01_translate_tinystories_200k/` — CONCLUÍDO**
+   - Baseline EN→PT (`d=64, L=2, H=4, FFN=128`, `vocab=4096`, `957.952` params), RTX 3090, FP32, `BATCH_SIZE=8`, `5` épocas (`124.500` steps, `475s/época`).
+   - Resultado (`results.json`): `best_val_loss=0.9582`, `test_loss=0.9877`, `test_perplexity=2.6851`, `test_accuracy=0.7797`.
+   - *Nota:* foi movido de `tensorflow_exp/01_...` para `tensorflow_exp/local/01_...`; caso seja re-executado, atualizar `MODEL_DIRECTORY` nos notebooks para busca dinâmica por `model.py`.
+2. **`tensorflow_exp/dgx/dgx_01_translate_tinystories_200k/` — CONCLUÍDO**
+   - Mesma arquitetura na H100 80GB, FP32 (sem BF16 e sem XLA), `BATCH_SIZE=128`, `WARMUP_STEPS=1000`, `20` épocas (`31.140` steps, `93.6s/época`).
+   - Resultado (`results.json`): `best_val_loss=0.9955` (ép. 19), `test_loss=1.0140`, `test_perplexity=2.7565`, `test_accuracy=0.7653`.
+   - *Conclusão:* ficou 5,1× mais rápido por época que o local, mas com 4× menos steps (`31k` vs `124,5k`).
+3. **`tensorflow_exp/dgx/dgx_02_translate_tinystories_200k_batch_optimization/` — PRONTO PARA RODAR NO DGX**
+   - Já configurado e validado (JSON + AST OK) com: `mixed_bfloat16`, `@tf.function(jit_compile=True)`, `drop_remainder=True` no treino, `optimizer.build(...)`, `masked_loss` com cast para `float32`, `step + 1.0` no Noam LR schedule, `BATCH_SIZE=64`, `EVAL_BATCH_SIZE=256`, `WARMUP_STEPS=2000`, `EPOCHS=40`, `EARLY_STOPPING_PATIENCE=5`.
+   - **Próxima ação imediata:** usuário faz push no GitHub Desktop → `git pull` no DGX → confirma GPU livre no `nvidia-smi` (`CUDA_VISIBLE_DEVICES`) → executa o treino → traz resultados (`results.json` + notebook) e atualiza a tabela do `README.md`.
+4. **Próximos experimentos planejados:**
+   - `dgx_03`: corrigir decoder do tokenizador BPE (`ByteLevel` ou `Metaspace`), escalar modelo (`d_model=256`, `L=4..6`, `H=8`, `FFN=1024`, `vocab=8192+`) e incluir métrica `BLEU`/`chrF` (`sacrebleu`).
+   - `pytorch_exp/`: iniciar experimentos de nanoGPT/PyTorch quando o usuário solicitar.
+
+---
+
+## 4. Protocolo Científico Obrigatório (Opção B)
+- **Splits sem vazamento:**
   - `train`: fatia inicial de `train-*.parquet` (ex.: `200_000` amostras).
-  - `validation`: fatia disjunta de `train-*.parquet` via `skip_samples` (ex.: `5_000` amostras), usada apenas para monitoramento por época e seleção de checkpoint.
-  - `test`: split oficial `validation-*.parquet` completo (`~21.990` amostras), mantido **intocado** até a avaliação final do melhor checkpoint.
-- **Deduplicação obrigatória:** remover qualquer sobreposição textual entre `train`, `validation` e `test` e validar com `assert` antes de treinar.
-- **Tokenizadores:** treinar **exclusivamente** no conjunto de treino (nunca incluir validação ou teste).
-- **Registro de resultados:** ao final da avaliação no teste completo, salvar `results.json` na pasta do experimento (configuração, contagem de parâmetros, tamanhos dos splits, métricas finais) e atualizar a tabela de **Registro de Experimentos** em `README.md`.
+  - `validation`: fatia disjunta de `train-*.parquet` via `skip_samples` (ex.: `5_000` amostras), usada apenas para monitoramento e seleção de checkpoint.
+  - `test`: split oficial `validation-*.parquet` completo (`21.990` amostras), mantido **intocado** até a avaliação final do melhor checkpoint.
+- **Deduplicação:** remover sobreposições textuais entre `train`, `validation` e `test` e validar com `assert` antes de treinar.
+- **Tokenizadores:** treinar **exclusivamente** no conjunto de treino.
+- **Registro:** salvar `results.json` padronizado (arquitetura, parâmetros, hiperparâmetros de batch/steps/precisão, splits, métricas finais) e atualizar a tabela em `README.md`.
 
-## Armadilhas Conhecidas (Lições Aprendidas)
-- **`tokenizers >= 1.0.0`:** a reescrita v1 da biblioteca `tokenizers` do Hugging Face removeu temporariamente `tokenizers.trainers` (`BpeTrainer`). Fixar `"tokenizers<1.0.0"` em notebooks que treinam tokenizadores e manter imports de `tokenizers.trainers` dentro do método de treino (lazy import) para não quebrar o carregamento em v1+.
-- **Shadowing de pasta local `tokenizers/`:** ao adicionar o diretório do experimento ao `sys.path`, usar `sys.path.append(...)` em vez de `sys.path.insert(0, ...)` para evitar que uma subpasta local `tokenizers/` sombreie o pacote `tokenizers` instalado em `site-packages`.
-- **Download do Hugging Face (`httpx2` + `brotli`):** em containers com `brotli` antigo, `snapshot_download` pode falhar com `TypeError: process() takes no keyword arguments`; passar `headers={"Accept-Encoding": "gzip, deflate"}` ou atualizar `brotli`.
-- **Decodificação BPE:** evitar `Whitespace()` sem decoder BPE em novos experimentos (gera espaços extras em subpalavras na decodificação); preferir `ByteLevel` ou `Metaspace` (pre-tokenizer + decoder).
-- **Performance na RTX 3090:** em novos experimentos, habilitar precisão mista (`mixed_float16` no TF / `bfloat16` no PyTorch) e ajustar `batch_size` para aproveitar os Tensor Cores.
+---
 
-## Boas Práticas de Código e Git
-- Resolver `REPO_ROOT` dinamicamente procurando `dataset/raw/TinyStories-pt-BR/data` nos diretórios pais; nunca usar caminhos absolutos hardcoded (como `/home/jovyan/...`).
-- Nunca fixar `CUDA_VISIBLE_DEVICES` no código dos notebooks; habilitar `set_memory_growth(gpu, True)` no TensorFlow.
-- Ler arquivos Parquet em streaming (`pyarrow.parquet.ParquetFile.iter_batches`) em vez de carregar todos os shards na RAM.
-- Nunca commitar tokens/segredos (`HF_TOKEN`), checkpoints (`**/checkpoints/`), Parquets (`*.parquet`) ou artefatos binários pesados.
-- Sempre validar JSON de `.ipynb` e sintaxe Python (AST) após modificar notebooks ou módulos `.py`.
+## 5. Armadilhas Conhecidas (Lições Aprendidas)
+- **`tokenizers >= 1.0.0`:** a reescrita v1 do Hugging Face `tokenizers` omitiu `tokenizers.trainers` (`BpeTrainer`). Fixar `"tokenizers<1.0.0"` em notebooks que treinam tokenizadores e manter imports de `BPE`, `Whitespace` e `BpeTrainer` dentro de `SubwordTokenizer.train()` (lazy import).
+- **Shadowing da pasta local `tokenizers/`:** sempre usar `sys.path.append(str(MODEL_DIRECTORY))` (nunca `sys.path.insert(0, ...)`) para que a subpasta local `tokenizers/` não sombreie a biblioteca externa `tokenizers`.
+- **Resolução dinâmica de diretórios (nunca hardcodar subpastas):**
+  - `REPO_ROOT`: procurar `dataset/raw/TinyStories-pt-BR/data` em `(Path.cwd().resolve(), *Path.cwd().resolve().parents)`.
+  - `MODEL_DIRECTORY`: procurar `model.py` em `(Path.cwd().resolve(), *Path.cwd().resolve().parents)` — funciona em `local/`, `dgx/` e dentro de `tokenizers/`.
+- **XLA (`jit_compile=True`) + `mixed_bfloat16` no TF 2.18 / H100:**
+  - Usar `tf.cast(logits, tf.float32)` dentro de `masked_loss`.
+  - Usar `step = tf.cast(step, tf.float32) + 1.0` no Noam schedule para evitar `rsqrt(0.0)` sob XLA.
+  - Chamar `optimizer.build(transformer.trainable_variables)` antes do primeiro `train_step` compilado em XLA.
+  - Usar `drop_remainder=True` apenas no `train_dataset` (evita recompilação XLA no último batch parcial, preservando 100% dos exemplos na validação/teste).
+- **Download do Hugging Face (`httpx2` + `brotli`):** em containers com `brotli` antigo, `snapshot_download` falha com `TypeError: process() takes no keyword arguments`; passar `headers={"Accept-Encoding": "gzip, deflate"}` ou atualizar `brotli`. O dataset é público e pode ser baixado sem `HF_TOKEN`.
+- **Decodificação BPE atual:** `Whitespace()` sem decoder BPE produz espaços artificiais entre subpalavras (`"desco brin do"`, `"estátua ."`). Usar `ByteLevel` ou `Metaspace` (pre-tokenizer + decoder) a partir dos próximos tokenizadores.
+
+---
+
+## 6. Boas Práticas de Código e Git
+- **GPU:** em notebooks de `local/`, nunca fixar `CUDA_VISIBLE_DEVICES`; em notebooks de `dgx/` (6× H100 compartilhadas), definir `os.environ["CUDA_VISIBLE_DEVICES"] = "<gpu_livre>"` antes de `import tensorflow`. Sempre habilitar `set_memory_growth(gpu, True)`.
+- Ler Parquets em streaming (`pyarrow.parquet.ParquetFile.iter_batches`) para não estourar RAM.
+- Nunca commitar tokens/segredos (`HF_TOKEN`), checkpoints (`**/checkpoints/`), Parquets (`*.parquet`), arquivos `.zip` ou binários pesados.
+- Sempre validar JSON de `.ipynb` e sintaxe Python (AST) após qualquer edição em notebooks ou `.py`.
