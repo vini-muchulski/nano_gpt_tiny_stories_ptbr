@@ -9,9 +9,9 @@ Repositório organizado para experimentos de NLP (tradução EN ↔ PT-BR, embar
 - **Fonte:** `DominuZ/TinyStories-pt-BR` (~2,11M histórias em `train`, 21.990 em `validation`)
 - **Colunas:** `text_en` (EN) e `text` (PT-BR)
 - **Download:** [dataset/download_dataset_tiny_stories_ptbr.ipynb](dataset/download_dataset_tiny_stories_ptbr.ipynb) salva os Parquets em `dataset/raw/TinyStories-pt-BR/`.
-- **Volume de tokens no split `train` completo (`2.106.738` pares válidos, medido no BPE 4k):**
-  - Média de `~221` tokens/história por idioma (`p95 ≈ 457`).
-  - **~466M tokens EN** + **~466M tokens PT** = **~932M tokens totais** (~44M por idioma nos recortes de 200k).
+- **Volume de tokens no split `train` completo (`2.106.738` pares válidos):**
+  - BPE 4k antigo (`Whitespace` separado): `~221` tokens/história → **~466M EN + ~466M PT (~932M total)**.
+  - BPE 8k novo (`ByteLevel` bilíngue): `~229,8` EN / `~227,6` PT (`p95 ≈ 470`) → **~484M EN + ~480M PT (~964M total)**, com **0 `[UNK]`** e round-trip 100% lossless.
 - **Protocolo de Splits (Opção B — sem vazamento):**
   - Validação por época: `5k` amostras disjuntas retiradas de `train-*.parquet` (`4.950` após remoção de `50` sobreposições com o teste).
   - Teste final intocado: split oficial `validation-*.parquet` completo (`21.990` pares).
@@ -33,7 +33,7 @@ nano_gpt_tiny_stories_ptbr/
 │       ├── dgx_01_translate_tinystories_200k/                    # Baseline FP32 (B=128, 20 épocas)
 │       ├── dgx_02_translate_tinystories_200k_batch_optimization/ # BF16 + XLA (B=64, 40 épocas) — Campeão 958k
 │       ├── dgx_03_translate_tinystories_2M_batch_optimization/   # 2,11M amostras, BF16 + XLA (B=128, 12 épocas)
-│       └── dgx_04_translate_tinystories_2M_new_tokenizer/        # 2,11M + ByteLevel BPE 8k bilíngue (pronto)
+│       └── dgx_04_translate_tinystories_2M_new_tokenizer/        # 2,11M + ByteLevel BPE 8k bilíngue — Novo Campeão!
 ├── pytorch_exp/                                                  # Reservado para futuros experimentos em PyTorch
 ├── export/                                                       # Pipelines autocontidas de exportação (TFLite / ESP32-S3)
 │   └── dgx_tensorflow_exp_mini_model/
@@ -54,16 +54,16 @@ Arquitetura base atual: Encoder–Decoder Transformer (`d_model=64, num_layers=2
 | :--- | :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `local/01` | 199k / 4k sep. | 957.952 | RTX 3090 (FP32) | 8 | 5 (5) | 124.500 | 475,0s | 0.9582 | 0.9877 | 2.6851 | 77.97% |
 | `dgx/dgx_01` | 199k / 4k sep. | 957.952 | H100 (FP32) | 128 | 20 (19) | 31.140 | 93,6s | 0.9955 | 1.0140 | 2.7565 | 76.53% |
-| **`dgx/dgx_02` ⭐** | **199k / 4k sep.** | **957.952** | **H100 (BF16 + XLA)** | **64** | **40 (39)** | **121.368** | **46,7s** | **0.7676** | **0.7957** | **2.2159** | **81.45%** |
+| `dgx/dgx_02` | 199k / 4k sep. | 957.952 | H100 (BF16 + XLA) | 64 | 40 (39) | 121.368 | **46,7s** | 0.7676 | 0.7957 | 2.2159 | 81.45% |
 | `dgx/dgx_03` | 2,11M / 4k sep. | 957.952 | H100 (BF16 + XLA) | 128 | 12 (12) | 197.496 | 464,0s | 0.8544* | 0.8144 | 2.2579 | 80.92% |
-| `dgx/dgx_04` | 2,11M / 8k ByteLevel | ~1,75M | H100 (BF16 + XLA) | 128 | até 12 | até 197k | *(pendente)* | *(pendente)* | *(pendente)* | *(pendente)* | *(pendente)* |
+| **`dgx/dgx_04` 🏆** | **2,11M / 8k ByteLevel** | **1.748.480** | **H100 (BF16 + XLA)** | **128** | **12 (12)** | **197.496** | **1045s** | **0.6771*** | **0.6430** | **1.9023** | **84.35%** |
 
 *\*`val_loss` do `dgx_03` veio dos primeiros 5k do `train` (ligeiramente mais difíceis que os 5k da posição 200k do `dgx_02`); o `test` (`21.990` pares) é idêntico.*
 
 ### Principais Achados de Treinamento
 - **Batch Size × Steps × Hardware (`local/01` vs `dgx_01` vs `dgx_02`):** o que move os pesos são os **steps** ($\lceil N/B \rceil$ por época), não apenas as épocas. No `dgx_02`, combinar `mixed_bfloat16` + XLA (`jit_compile=True`) + `BATCH_SIZE=64` (abaixo do *critical batch size*) manteve a H100 rápida (`46,7s/época`, 10,2× mais rápida que a RTX 3090) **com ~121k steps**, reduzindo o `test_loss` em **-19,4%** (`0.9877 → 0.7957`) sem alterar 1 parâmetro.
 - **Gargalo de capacidade (`dgx_02` vs `dgx_03`):** o pipeline de 2,11M rodou perfeitamente (`int16` 4,31 GB + `from_generator` + `encode_batch` Rust), mas mostrou que a rede de **958k params já satura em ~200k histórias (~44M tokens)**. Para aproveitar os **~466M tokens** por idioma do dataset completo, o próximo passo pós-`dgx_04` é escalar o modelo para `15M–30M` parâmetros (`d_model=256, L=4..6`).
-- **Novo tokenizador (`dgx_04`):** `ByteLevel` BPE compartilhado bilíngue (`vocab=8.192`, `initial_alphabet=ByteLevel.alphabet()`, `decoder=ByteLevel()`), zero `[UNK]` e round-trip 100% lossless — elimina espaços artificiais (`"fal ando"`, `"estátua ."`) e será reutilizável em TF, PyTorch/nanoGPT e ESP32-S3.
+- **Salto gigante com o novo tokenizador (`dgx_04` — Novo Campeão):** trocar para o **`ByteLevel` BPE 8.192 bilíngue** (com `WARMUP_STEPS=2000` nos 2,11M, mantendo a mesma arquitetura `d=64, L=2, H=4, FFN=128`, `1,75M` params) derrubou o `test_loss` para **`0.6430`**, `test_perplexity` para **`1.9023`** e elevou a `test_accuracy` para **`84.35%`** (**+2,90 pp** sobre `dgx_02` e **+3,43 pp** sobre `dgx_03`), mesmo com o dobro de classes (`8.192`). Qualitativamente, eliminou 100% dos espaços quebrados, preservou parágrafos `\n\n`, pontuação e nomes próprios (`Bubbles`, `Spot`, `Kitty`) e passou a traduzir palavras mais difíceis (`"soaking" → "encharcado"`). O tokenizador canônico está salvo em [`tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`](tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json) (`541.9 KB`, 0 `[UNK]`, 100% lossless).
 
 ---
 

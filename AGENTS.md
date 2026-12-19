@@ -6,9 +6,9 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
 
 ## 1. Estrutura e Responsabilidades
 - `dataset/raw/TinyStories-pt-BR/data/`: 9 shards Parquet originais (`train-00000..00007` ~2,11M linhas; `validation-00000` 21.990 linhas), compartilhados entre `tensorflow_exp/`, `pytorch_exp/` e `export/`. **Nunca versionar no Git.**
-  - Volume medido (BPE 4k): `2.106.738` pares válidos de treino ≈ **~466M tokens EN + ~466M tokens PT (~932M total)** (`~221` tokens/história por idioma).
+  - Volume medido (`2.106.738` pares válidos de treino): BPE 4k antigo ≈ ~466M EN + ~466M PT (~932M); **ByteLevel BPE 8k bilíngue** ≈ **~484M EN + ~480M PT (~964M total)** (`~229` tokens/história).
 - `dataset/processed/`: dados pré-processados/tokenizados compartilhados. **Nunca versionar no Git.**
-- `tokenizers/`: pasta raiz para tokenizadores canônicos compartilhados (ex.: `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`, ~400 KB, versionável no Git para reuso em TF, PyTorch e ESP32-S3).
+- `tokenizers/`: pasta raiz para tokenizadores canônicos compartilhados — já contém [`tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`](tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json) (`541.9 KB`, 0 `[UNK]`, round-trip 100% lossless, pronto para reuso em TF, PyTorch/nanoGPT e ESP32-S3).
 - `tensorflow_exp/local/`: experimentos TensorFlow/Keras executados localmente (**RTX 3090 24 GB**).
 - `tensorflow_exp/dgx/`: experimentos TensorFlow/Keras executados em servidor remoto **DGX (6× H100 80GB HBM3)**.
   - **Atenção:** o agente **não tem acesso direto** ao servidor DGX. Fluxo: editar localmente → usuário dá push no GitHub Desktop e `git fetch origin && git reset --hard origin/main` (ou `git pull`) no DGX → após treino, usuário baixa `.zip` do DGX e atualiza `tensorflow_exp/dgx/`.
@@ -40,15 +40,15 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
 5. **`tensorflow_exp/dgx/dgx_03_translate_tinystories_2M_batch_optimization/` — CONCLUÍDO**
    - Mesma arquitetura (`957.952` params) nos **2.106.738 pares** (`int16` 4,31 GB + `from_generator` + `encode_batch` Rust), `B=128`, `WARMUP=4000`, `12` épocas (`197.496` steps, `464s/época`): `Val 0.8544`, `Test Loss 0.8144`, `Test PPL 2.2579`, `Test Acc 80.92%` + `best_model.weights.h5`.
    - *Conclusão:* provou **gargalo de capacidade** — 958k params já saturam em ~200k histórias (~44M tokens).
-6. **`tensorflow_exp/dgx/dgx_04_translate_tinystories_2M_new_tokenizer/` — PRONTO PARA RODAR NO DGX**
-   - `model.py`, `tokenizers/tokenizer_training_notebook.ipynb` e `transformer_training_notebook.ipynb` já atualizados e validados (JSON + AST OK).
-   - Novo tokenizador compartilhado **`ByteLevel` BPE 8.192 bilíngue** (`mode="bytelevel"`, `initial_alphabet=ByteLevel.alphabet()`, `decoder=ByteLevel()`, zero `[UNK]`, round-trip lossless) salvo localmente e em `REPO_ROOT/tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`.
-   - Mesmo modelo base (`d=64, L=2, H=4, FFN=128`, ~1,75M params sem weight tying), `B=128`, `WARMUP_STEPS=2000`, `12` épocas, `BF16 + XLA`, `best_model.weights.h5`.
-   - **Próxima ação imediata:** rodar no DGX `tokenizers/tokenizer_training_notebook.ipynb` → `transformer_training_notebook.ipynb` → baixar `.zip` e registrar resultados no `README.md`.
+6. **`tensorflow_exp/dgx/dgx_04_translate_tinystories_2M_new_tokenizer/` — CONCLUÍDO (Novo Campeão!)**
+   - Novo tokenizador compartilhado **`ByteLevel` BPE 8.192 bilíngue** (treinado em `26.2s`, `541.9 KB`, **0 `[UNK]`**, round-trip 100% lossless; copiado para `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`).
+   - Mesma arquitetura base (`d=64, L=2, H=4, FFN=128`, `1.748.480` params sem weight tying) nos **2.106.738 pares**, `B=128`, `WARMUP_STEPS=2000`, `12` épocas (`197.496` steps, `~1045s/época` na H100 BF16+XLA), `best_model.weights.h5` salvo.
+   - Resultado (`results.json`): `best_epoch=12`, `Val 0.6771`, **`Test Loss 0.6430`**, **`Test PPL 1.9023`**, **`Test Acc 84.35%`** (+2,90 pp sobre `dgx_02` e +3,43 pp sobre `dgx_03`, mesmo com o dobro de classes!). Traduções qualitativamente muito superiores, preservando `\n\n`, pontuação, travessões e nomes próprios.
 7. **Próximos passos pós-`dgx_04`:**
-   - **Firmware ESP32-S3:** ESP-IDF + `esp-tflite-micro` + LittleFS + tokenizador BPE em C carregando `len64_w8a8_safe_{encoder,decoder}.tflite` (e depois testar o modelo do `dgx_04` com `ByteLevel` 8k / Weight Tying).
-   - **`dgx_05` (Escala de modelo):** aproveitar os ~466M tokens/idioma escalando para `d_model=256`, `L=4..6`, `H=8`, `FFN=1024` (~15M–30M params) + `AdamW` / Cosine Decay + `sacrebleu` (BLEU/chrF).
-   - **`pytorch_exp/`:** iniciar experimentos de nanoGPT/PyTorch quando o usuário solicitar.
+   - **Exportar `dgx_04` para TFLite INT8 / ESP32-S3 (LittleFS):** ~1,85 MB Flash, ~76 KB arena, tradução limpa sem espaços quebrados (carregando `best_model.weights.h5` direto!).
+   - **Firmware ESP32-S3:** ESP-IDF + `esp-tflite-micro` + LittleFS + tokenizador `ByteLevel` BPE em C.
+   - **`dgx_05` (Escala de modelo):** reutilizar `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json` e escalar para `d_model=256`, `L=4..6`, `H=8`, `FFN=1024` (~15M–30M params) + `AdamW` / Cosine Decay + `sacrebleu` (BLEU/chrF).
+   - **`pytorch_exp/`:** iniciar experimentos de nanoGPT/PyTorch reutilizando o mesmo tokenizador `ByteLevel` 8k quando o usuário solicitar.
 
 ---
 
