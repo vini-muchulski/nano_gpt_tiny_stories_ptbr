@@ -476,10 +476,11 @@ class Encoder(layers.Layer):
         ffn_units: int,
         num_heads: int,
         dropout_rate: float,
+        embedding: layers.Embedding | None = None,
     ):
         super().__init__()
         self.d_model = d_model
-        self.embedding = layers.Embedding(vocab_size, d_model)
+        self.embedding = embedding if embedding is not None else layers.Embedding(vocab_size, d_model)
         self.positional_encoding = PositionalEncoding()
         self.dropout = layers.Dropout(dropout_rate)
         self.encoder_layers = [
@@ -573,10 +574,11 @@ class Decoder(layers.Layer):
         ffn_units: int,
         num_heads: int,
         dropout_rate: float,
+        embedding: layers.Embedding | None = None,
     ):
         super().__init__()
         self.d_model = d_model
-        self.embedding = layers.Embedding(vocab_size, d_model)
+        self.embedding = embedding if embedding is not None else layers.Embedding(vocab_size, d_model)
         self.positional_encoding = PositionalEncoding()
         self.dropout = layers.Dropout(dropout_rate)
         self.decoder_layers = [
@@ -607,6 +609,33 @@ class Decoder(layers.Layer):
         return outputs
 
 
+class TiedEmbeddingOutput(layers.Layer):
+    """Projeção de saída que reutiliza a transposta da matriz de Embedding (Weight Tying)."""
+
+    def __init__(self, embedding_layer: layers.Embedding, use_bias: bool = True):
+        super().__init__()
+        self.embedding_layer = embedding_layer
+        self.use_bias = use_bias
+        self.bias = None
+
+    def build(self, input_shape) -> None:
+        if self.use_bias:
+            self.bias = self.add_weight(
+                name="bias",
+                shape=(self.embedding_layer.input_dim,),
+                initializer="zeros",
+                trainable=True,
+            )
+        super().build(input_shape)
+
+    def call(self, inputs: tf.Tensor) -> tf.Tensor:
+        weight = tf.cast(self.embedding_layer.embeddings, inputs.dtype)
+        logits = tf.matmul(inputs, weight, transpose_b=True)
+        if self.bias is not None:
+            logits = logits + tf.cast(self.bias, inputs.dtype)
+        return logits
+
+
 class Transformer(tf.keras.Model):
     def __init__(
         self,
@@ -618,9 +647,22 @@ class Transformer(tf.keras.Model):
         num_heads: int = 8,
         dropout_rate: float = 0.1,
         padding_id: int = 0,
+        tie_weights: bool = False,
     ):
         super().__init__()
         self.padding_id = padding_id
+        self.tie_weights = tie_weights
+
+        shared_embedding = None
+        if tie_weights:
+            if source_vocab_size != target_vocab_size:
+                raise ValueError(
+                    "tie_weights=True exige source_vocab_size == target_vocab_size "
+                    f"(recebido {source_vocab_size} vs {target_vocab_size})"
+                )
+            shared_embedding = layers.Embedding(source_vocab_size, d_model, name="shared_embedding")
+            self.shared_embedding = shared_embedding
+
         self.encoder = Encoder(
             source_vocab_size,
             d_model,
@@ -628,6 +670,7 @@ class Transformer(tf.keras.Model):
             ffn_units,
             num_heads,
             dropout_rate,
+            embedding=shared_embedding,
         )
         self.decoder = Decoder(
             target_vocab_size,
@@ -636,8 +679,13 @@ class Transformer(tf.keras.Model):
             ffn_units,
             num_heads,
             dropout_rate,
+            embedding=shared_embedding,
         )
-        self.output_projection = layers.Dense(target_vocab_size)
+        self.output_projection = (
+            TiedEmbeddingOutput(shared_embedding)
+            if tie_weights
+            else layers.Dense(target_vocab_size)
+        )
 
     def call(
         self,
