@@ -1,6 +1,6 @@
 # nanoGPT — TinyStories PT-BR
 
-Repositório organizado para experimentos de NLP (tradução EN ↔ PT-BR e futura modelagem de linguagem autoregressiva) usando o dataset [`DominuZ/TinyStories-pt-BR`](https://huggingface.co/datasets/DominuZ/TinyStories-pt-BR), com separação entre **TensorFlow** (`tensorflow_exp/`, subdividido em `local/` e `dgx/`) e **PyTorch** (`pytorch_exp/`).
+Repositório organizado para experimentos de NLP (tradução EN ↔ PT-BR, embarque em ESP32-S3 e futura modelagem de linguagem autoregressiva) usando o dataset [`DominuZ/TinyStories-pt-BR`](https://huggingface.co/datasets/DominuZ/TinyStories-pt-BR), com separação entre **TensorFlow** (`tensorflow_exp/`, subdividido em `local/` e `dgx/`), **PyTorch** (`pytorch_exp/`) e **Exportação embarcada** (`export/`).
 
 - **Repositório GitHub:** [`vini-muchulski/nano_gpt_tiny_stories_ptbr`](https://github.com/vini-muchulski/nano_gpt_tiny_stories_ptbr)
 
@@ -9,10 +9,13 @@ Repositório organizado para experimentos de NLP (tradução EN ↔ PT-BR e futu
 - **Fonte:** `DominuZ/TinyStories-pt-BR` (~2,11M histórias em `train`, 21.990 em `validation`)
 - **Colunas:** `text_en` (EN) e `text` (PT-BR)
 - **Download:** [dataset/download_dataset_tiny_stories_ptbr.ipynb](dataset/download_dataset_tiny_stories_ptbr.ipynb) salva os Parquets em `dataset/raw/TinyStories-pt-BR/`.
+- **Volume de tokens no split `train` completo (`2.106.738` pares válidos, medido no BPE 4k):**
+  - Média de `~221` tokens/história por idioma (`p95 ≈ 457`).
+  - **~466M tokens EN** + **~466M tokens PT** = **~932M tokens totais** (~44M por idioma nos recortes de 200k).
 - **Protocolo de Splits (Opção B — sem vazamento):**
-  - **Treino:** 200k amostras iniciais de `train-*.parquet` (`199.200` após remoção de `800` sobreposições com val/teste).
-  - **Validação (por época):** 5k amostras disjuntas de `train-*.parquet` (`skip_samples=200_000`; `4.950` após remoção de `50` sobreposições).
-  - **Teste final intocado:** split oficial `validation-*.parquet` completo (`21.990` pares).
+  - Validação por época: `5k` amostras disjuntas retiradas de `train-*.parquet` (`4.950` após remoção de `50` sobreposições com o teste).
+  - Teste final intocado: split oficial `validation-*.parquet` completo (`21.990` pares).
+  - Deduplicação estrita com `assert` de zero sobreposição textual entre `train`, `validation` e `test`.
 
 ## Estrutura do Repositório
 
@@ -22,12 +25,15 @@ nano_gpt_tiny_stories_ptbr/
 │   ├── download_dataset_tiny_stories_ptbr.ipynb                  # Download do Hugging Face
 │   ├── raw/TinyStories-pt-BR/                                    # Parquets originais (ignorado no Git)
 │   └── processed/                                                # Dados pré-processados (ignorado no Git)
+├── tokenizers/                                                   # Tokenizadores canônicos compartilhados (ex.: ByteLevel 8k)
 ├── tensorflow_exp/                                               # Experimentos em TensorFlow/Keras 2.18
 │   ├── local/                                                    # Rodados localmente (RTX 3090 24 GB)
 │   │   └── 01_translate_tinystories_200k/                        # Baseline FP32 (B=8, 5 épocas)
 │   └── dgx/                                                      # Rodados no servidor DGX (H100 80 GB)
 │       ├── dgx_01_translate_tinystories_200k/                    # Baseline FP32 (B=128, 20 épocas)
-│       └── dgx_02_translate_tinystories_200k_batch_optimization/ # BF16 + XLA (B=64, até 40 épocas)
+│       ├── dgx_02_translate_tinystories_200k_batch_optimization/ # BF16 + XLA (B=64, 40 épocas) — Campeão 958k
+│       ├── dgx_03_translate_tinystories_2M_batch_optimization/   # 2,11M amostras, BF16 + XLA (B=128, 12 épocas)
+│       └── dgx_04_translate_tinystories_2M_new_tokenizer/        # 2,11M + ByteLevel BPE 8k bilíngue (pronto)
 ├── pytorch_exp/                                                  # Reservado para futuros experimentos em PyTorch
 ├── export/                                                       # Pipelines autocontidas de exportação (TFLite / ESP32-S3)
 │   └── dgx_tensorflow_exp_mini_model/
@@ -36,40 +42,36 @@ nano_gpt_tiny_stories_ptbr/
 │           ├── evaluate_tflite.ipynb                             # Auditoria ESP32-S3, métricas, traduções & relatório
 │           └── artifacts_tflite/                                 # .tflite, export_manifest.json e evaluation_report.json
 ├── archive/                                                      # Códigos e estudos anteriores preservados
-│   ├── cursos/
-│   └── translate_tinystories_200k/
 ├── README.md
 └── AGENTS.md
 ```
 
-Cada pasta de experimento é autocontida com `model.py`, `tokenizers/` (notebook + `artifacts/*.json`), `transformer_training_notebook.ipynb`, `results.json` e `checkpoints/` (ignorado no Git).
+## Registro de Experimentos (Treinamento)
 
-## Registro de Experimentos
+Arquitetura base atual: Encoder–Decoder Transformer (`d_model=64, num_layers=2, num_heads=4, ffn_units=128`, `max_len=512`). Todos avaliados exatamente no mesmo teste intocado de **`21.990` pares**.
 
-Arquitetura base atual: Encoder–Decoder Transformer (`d_model=64, num_layers=2, num_heads=4, ffn_units=128`, `vocab=4096`, `957.952` parâmetros, `max_len=512`).
+| Experimento | Dados / Vocab | Params | GPU / Precisão | Batch | Épocas (melhor) | Steps | Tempo / Época | Val Loss | Test Loss | Test PPL | Test Acc |
+| :--- | :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `local/01` | 199k / 4k sep. | 957.952 | RTX 3090 (FP32) | 8 | 5 (5) | 124.500 | 475,0s | 0.9582 | 0.9877 | 2.6851 | 77.97% |
+| `dgx/dgx_01` | 199k / 4k sep. | 957.952 | H100 (FP32) | 128 | 20 (19) | 31.140 | 93,6s | 0.9955 | 1.0140 | 2.7565 | 76.53% |
+| **`dgx/dgx_02` ⭐** | **199k / 4k sep.** | **957.952** | **H100 (BF16 + XLA)** | **64** | **40 (39)** | **121.368** | **46,7s** | **0.7676** | **0.7957** | **2.2159** | **81.45%** |
+| `dgx/dgx_03` | 2,11M / 4k sep. | 957.952 | H100 (BF16 + XLA) | 128 | 12 (12) | 197.496 | 464,0s | 0.8544* | 0.8144 | 2.2579 | 80.92% |
+| `dgx/dgx_04` | 2,11M / 8k ByteLevel | ~1,75M | H100 (BF16 + XLA) | 128 | até 12 | até 197k | *(pendente)* | *(pendente)* | *(pendente)* | *(pendente)* | *(pendente)* |
 
-| Experimento | GPU / Precisão | Batch | Épocas | Steps Totais | Tempo / Época | Val Loss | Test Loss | Test PPL | Test Acc |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `local/01_translate_tinystories_200k` | RTX 3090 (FP32) | 8 | 5 (5) | 124.500 | 475,0s | 0.9582 | 0.9877 | 2.6851 | 77.97% |
-| `dgx/dgx_01_translate_tinystories_200k` | H100 80GB (FP32) | 128 | 20 (19) | 31.140 | 93,6s | 0.9955 | 1.0140 | 2.7565 | 76.53% |
-| `dgx/dgx_02_translate_tinystories_200k_batch_optimization` | H100 80GB (BF16 + XLA) | 64 | 40 (39) | 121.368 | **46,7s** | **0.7676** | **0.7957** | **2.2159** | **81.45%** |
+*\*`val_loss` do `dgx_03` veio dos primeiros 5k do `train` (ligeiramente mais difíceis que os 5k da posição 200k do `dgx_02`); o `test` (`21.990` pares) é idêntico.*
 
-## Principais Achados até Agora
+### Principais Achados de Treinamento
+- **Batch Size × Steps × Hardware (`local/01` vs `dgx_01` vs `dgx_02`):** o que move os pesos são os **steps** ($\lceil N/B \rceil$ por época), não apenas as épocas. No `dgx_02`, combinar `mixed_bfloat16` + XLA (`jit_compile=True`) + `BATCH_SIZE=64` (abaixo do *critical batch size*) manteve a H100 rápida (`46,7s/época`, 10,2× mais rápida que a RTX 3090) **com ~121k steps**, reduzindo o `test_loss` em **-19,4%** (`0.9877 → 0.7957`) sem alterar 1 parâmetro.
+- **Gargalo de capacidade (`dgx_02` vs `dgx_03`):** o pipeline de 2,11M rodou perfeitamente (`int16` 4,31 GB + `from_generator` + `encode_batch` Rust), mas mostrou que a rede de **958k params já satura em ~200k histórias (~44M tokens)**. Para aproveitar os **~466M tokens** por idioma do dataset completo, o próximo passo pós-`dgx_04` é escalar o modelo para `15M–30M` parâmetros (`d_model=256, L=4..6`).
+- **Novo tokenizador (`dgx_04`):** `ByteLevel` BPE compartilhado bilíngue (`vocab=8.192`, `initial_alphabet=ByteLevel.alphabet()`, `decoder=ByteLevel()`), zero `[UNK]` e round-trip 100% lossless — elimina espaços artificiais (`"fal ando"`, `"estátua ."`) e será reutilizável em TF, PyTorch/nanoGPT e ESP32-S3.
 
-- **Generalização consistente:** nos dois experimentos concluídos, a diferença entre `validation_loss` e `test_loss` (21.990 pares intocados) ficou entre `0.018` e `0.030`, sem sinais de overfitting.
-- **Efeito de Batch Size × Número de Steps (`local/01` vs. `dgx_01`):** subir o batch de `8 → 128` acelerou a época em **5,1×** (`475s → 93,6s`), mas reduziu o total de atualizações de gradiente em **4×** (`124.500 → 31.140` steps), explicando por que 20 épocas no `dgx_01` ficaram ligeiramente atrás de 5 épocas no `local/01`.
-- **Resultado do `dgx_02` (hipótese confirmada):** ativar `mixed_bfloat16` + XLA (`jit_compile=True`) + `drop_remainder=True` na H100 com `BATCH_SIZE=64`, `WARMUP_STEPS=2000` e 40 épocas derrubou o tempo para **46,7s/época** (10,2× mais rápido que a RTX 3090 e ~4× mais steps/s que o `dgx_01`) e reduziu o `test_loss` em **-19,4%** (`0.9877 → 0.7957`, `test_accuracy` `77.97% → 81.45%`) com a **mesma arquitetura de 958k parâmetros**. Já na época 5 (~4 min), o `dgx_02` superava o `local/01` completo (40 min).
-- **Próximas melhorias (pós-`dgx_02`):**
-  1. Embarcar no **ESP32-S3 via LittleFS** os arquivos `.tflite` + tokenizadores da variante `len64_w8a8_safe` (e opcionalmente comparar em hardware contra `len64_dynamic_int8`).
-  2. Trocar o tokenizador BPE `Whitespace()` por `ByteLevel` ou `Metaspace` (pre-tokenizer + decoder) para eliminar espaços extras em subpalavras na decodificação.
-  3. Escalar a arquitetura na H100 (`d_model=256`, `num_layers=4..6`, `num_heads=8`, `ffn_units=1024`, `vocab=8192+`) e adicionar métricas de tradução (`BLEU`/`chrF` via `sacrebleu`).
-  4. Iniciar experimentos modernos em `pytorch_exp/` (nanoGPT).
+---
 
 ## Exportação & Quantização TFLite para ESP32-S3 (`dgx_02`)
 
 Pipeline autocontida em [`export/dgx_tensorflow_exp_mini_model/dgx_02_translate_tinystories_200k_batch_optimization/`](export/dgx_tensorflow_exp_mini_model/dgx_02_translate_tinystories_200k_batch_optimization/) separada em **`export_tflite.ipynb`** (conversão + quantização) e **`evaluate_tflite.ipynb`** (auditoria de grafo, métricas no teste oficial e traduções).
 
-**Estratégia de deploy no ESP32-S3:** carregar os arquivos `.tflite` (Encoder + Decoder) e vocabulários BPE direto de uma partição **LittleFS** na Flash, sem embutir arrays `.h` no firmware.
+**Estratégia de deploy no ESP32-S3:** carregar os `.tflite` (Encoder + Decoder) e vocabulários BPE direto de uma partição **LittleFS** na Flash.
 
 | Variante | L | Quant | Decoder | Mask | Flash (KB) | Arena est. (KB) | Test Loss | PPL | Acc | BLEU | chrF | Host (enc / dec) |
 | :--- | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -83,8 +85,7 @@ Pipeline autocontida em [`export/dgx_tensorflow_exp_mini_model/dgx_02_translate_
 | `len64_w8a16_safe` *(colapsou)* | 64 | W8A16 | step | `-20` | 1.771 | 112 | 13.9157 | 1.1M | 1.38% | 0.04 | 1.95 | 2.52 / 4.08 ms |
 
 ### Achados da Quantização & Compatibilidade ESP32-S3
-- **Alvo principal para LittleFS (`len64_w8a8_safe`):** `367 KB` (Encoder) + `797 KB` (Decoder) = **`1,13 MB` na Flash**, maior tensor de ativação **`16 KB`** (arena estimada **`~72 KB`**, cabendo até na SRAM interna), apenas **13 opcodes limpos** (`ADD`, `BATCH_MATMUL`, `DEQUANTIZE`, `FULLY_CONNECTED`, `GATHER`, `MEAN`, `MUL`, `QUANTIZE`, `RESHAPE`, `RSQRT`, `SOFTMAX`, `SUB`, `TRANSPOSE`).
-- **Alternativa máxima qualidade (`len64_dynamic_int8`):** **`1,09 MB` na Flash** (pesos INT8 + ativações FP32), mantendo **99,5% da qualidade do FP32** (`BLEU 64.78`, `Acc 80.63%`) caso a latência sem SIMD INT8 seja aceitável no ESP32-S3.
-- **Máscara `-20.0` vs. `-1e9`:** trocar apenas a constante da máscara de atenção de `-1e9` para `-20.0` elevou o Full INT8 de `31.52% → 73.65%` de acurácia e `+31` pontos de BLEU (`19.98 → 51.06`).
-- **`DecoderStep` (`gather(axis=0)` antes do `Dense(4096)`):** reduziu a arena estimada de `2.592 KB → 72 KB` (**36× menos RAM**) e acelerou o decoder em ~32% vs. `FullSeq`.
-- **`W8A16` descartado:** ativações `INT16` simétricas (`zero_point=0`) no TFLite causaram colapso numérico no `LayerNorm`/`RSQRT`/`BatchMatMul`.
+- **Alvo principal para LittleFS (`len64_w8a8_safe`):** `367 KB` (Encoder) + `797 KB` (Decoder) = **`1,13 MB` Flash**, maior ativação **`16 KB`** (arena est. `~72 KB`), apenas **13 opcodes limpos** (`ADD`, `BATCH_MATMUL`, `DEQUANTIZE`, `FULLY_CONNECTED`, `GATHER`, `MEAN`, `MUL`, `QUANTIZE`, `RESHAPE`, `RSQRT`, `SOFTMAX`, `SUB`, `TRANSPOSE`).
+- **Máscara `-20.0` vs. `-1e9`:** trocar `-1e9 → -20.0` elevou o Full INT8 de `31.52% → 73.65%` de acurácia e `+31` pontos de BLEU.
+- **`DecoderStep` (`gather(axis=0)` antes do `Dense(4096)`):** reduziu a arena de `2.592 KB → 72 KB` (**36× menos RAM**) e acelerou ~32% vs. `FullSeq`.
+- **`W8A16` descartado:** ativações `INT16` simétricas (`zero_point=0`) causaram colapso no `LayerNorm`/`RSQRT`/`BatchMatMul`.
