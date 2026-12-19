@@ -40,14 +40,19 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
 5. **`tensorflow_exp/dgx/dgx_03_translate_tinystories_2M_batch_optimization/` — CONCLUÍDO**
    - Mesma arquitetura (`957.952` params) nos **2.106.738 pares** (`int16` 4,31 GB + `from_generator` + `encode_batch` Rust), `B=128`, `WARMUP=4000`, `12` épocas (`197.496` steps, `464s/época`): `Val 0.8544`, `Test Loss 0.8144`, `Test PPL 2.2579`, `Test Acc 80.92%` + `best_model.weights.h5`.
    - *Conclusão:* provou **gargalo de capacidade** — 958k params já saturam em ~200k histórias (~44M tokens).
-6. **`tensorflow_exp/dgx/dgx_04_translate_tinystories_2M_new_tokenizer/` — CONCLUÍDO (Novo Campeão!)**
+6. **`tensorflow_exp/dgx/dgx_04_translate_tinystories_2M_new_tokenizer/` — CONCLUÍDO (Campeão Geral!)**
    - Novo tokenizador compartilhado **`ByteLevel` BPE 8.192 bilíngue** (treinado em `26.2s`, `541.9 KB`, **0 `[UNK]`**, round-trip 100% lossless; copiado para `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`).
-   - Mesma arquitetura base (`d=64, L=2, H=4, FFN=128`, `1.748.480` params sem weight tying) nos **2.106.738 pares**, `B=128`, `WARMUP_STEPS=2000`, `12` épocas (`197.496` steps, `~1045s/época` na H100 BF16+XLA), `best_model.weights.h5` salvo.
+   - Mesma arquitetura base (`d=64, L=2, H=4, FFN=128`, `1.748.480` params sem weight tying) nos **2.106.738 pares**, `B=128`, `WARMUP_STEPS=2000`, `12` épocas (`197.496` steps, `~1045s/época`, `3h 42min` total na H100 BF16+XLA), `best_model.weights.h5` salvo.
    - Resultado (`results.json`): `best_epoch=12`, `Val 0.6771`, **`Test Loss 0.6430`**, **`Test PPL 1.9023`**, **`Test Acc 84.35%`** (+2,90 pp sobre `dgx_02` e +3,43 pp sobre `dgx_03`, mesmo com o dobro de classes!). Traduções qualitativamente muito superiores, preservando `\n\n`, pontuação, travessões e nomes próprios.
-7. **Próximos passos pós-`dgx_04`:**
-   - **Exportar `dgx_04` para TFLite INT8 / ESP32-S3 (LittleFS):** ~1,85 MB Flash, ~76 KB arena, tradução limpa sem espaços quebrados (carregando `best_model.weights.h5` direto!).
+7. **`tensorflow_exp/dgx/dgx_05_translate_tinystories_2M_weight_tying/` — CONCLUÍDO**
+   - Testou **3-way Weight Tying** (`tie_weights=True` via `TiedEmbeddingOutput` em `model.py`: `1.748.480 → 699.904` params, `-60%`), **treinamento orientado a steps** (`MAX_STEPS=200_000`, `EVAL_EVERY_STEPS=5_000`, `EARLY_STOPPING_PATIENCE=6`, `train_dataset.repeat()`) e `TF_CPP_MIN_LOG_LEVEL="2"` (zerou flood de `ptxas warning`).
+   - Executado na H100 BF16+XLA em **1h 49min** (`6.546s`, `~162s` super estáveis por 5k steps — **2× mais rápido** que `dgx_04`), salvando `best_model.weights.h5` (`2,92 MB`).
+   - Resultado (`results.json`): `best_step=200.000` (12,15 ép. equiv., ainda em queda leve), `Val 0.8546`, **`Test Loss 0.8135`**, **`Test PPL 2.2557`**, **`Test Acc 81.16%`**.
+   - *Achado científico:* com apenas `699k` params (**27% menor** que `dgx_03`), superou o `dgx_03` (`80.92%`) mesmo com 2× vocabulário e 0 `[UNK]`. Porém ficou `-3,19 pp` abaixo do `dgx_04` porque em `d_model=64` o corpo tem só `167k` params e as 3 matrizes de embedding do `dgx_04` (`1,57M` params) compensavam o *underfitting* severo nos 964M tokens. No TFLite separado (`encoder.tflite` + `decoder.tflite`), o tying economiza `~524 KB` no decoder INT8 (total `~1,25 MB` vs `~1,85 MB` do `dgx_04`).
+8. **Próximos passos pós-`dgx_05`:**
+   - **Exportar `dgx_04` (campeão qualidade: `84.35%`, `~1,85 MB` INT8) ou `dgx_05` (mais compacto: `81.16%`, `~1,25 MB` INT8) para TFLite INT8 / ESP32-S3 (LittleFS):** carregando `best_model.weights.h5` direto (no caso do `dgx_05`, reusar `shared_embedding.T` como `out_w` no `ExportDecoderStep`).
    - **Firmware ESP32-S3:** ESP-IDF + `esp-tflite-micro` + LittleFS + tokenizador `ByteLevel` BPE em C.
-   - **`dgx_05` (Escala de modelo):** reutilizar `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json` e escalar para `d_model=256`, `L=4..6`, `H=8`, `FFN=1024` (~15M–30M params) + `AdamW` / Cosine Decay + `sacrebleu` (BLEU/chrF).
+   - **`dgx_06` (Escala de modelo):** reutilizar `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`, manter **Weight Tying** + **loop por steps** + `TF_CPP_MIN_LOG_LEVEL="2"`, escalando o corpo para `d_model=256`, `L=4..6`, `H=8`, `FFN=1024` (~15M–30M params, onde o Weight Tying economiza ~4M params sem estrangular o corpo) + `AdamW` / Cosine Decay + `sacrebleu` (BLEU/chrF).
    - **`pytorch_exp/`:** iniciar experimentos de nanoGPT/PyTorch reutilizando o mesmo tokenizador `ByteLevel` 8k quando o usuário solicitar.
 
 ---
@@ -59,7 +64,8 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
   2. Escolher o **menor `BATCH_SIZE` que já sature bem a GPU** sem ultrapassar o ***critical batch size*** (acima dele há retorno decrescente e *large-batch generalization gap*).
      - Referência validada neste repo (H100 + BF16 + XLA): **`B=64`** para `200k` amostras (~3.112 steps/época, 40 épocas = ~124k steps em ~31 min); **`B=128`** para `2,1M` amostras (~16.458 steps/época, 12 épocas = ~197k steps).
   3. Ao escalar $B$ por $k\times$, ajustar o **LR** (regra prática no Adam: $\text{LR} \propto \sqrt{k}$) e recalibrar **`WARMUP_STEPS`** (no Noam schedule, `WARMUP_STEPS` muito alto reduz o pico de LR — por isso `WARMUP_STEPS=2000` rendeu melhor que `4000`).
-  4. **Capacidade × Dados (Chinchilla):** sempre equilibrar parâmetros e tokens (~20 tokens/parâmetro). Modelos de ~1M saturam em ~200k histórias (~44M tokens); para ~466M tokens (2,1M histórias), escalar para `15M–30M` parâmetros.
+  4. **Capacidade × Dados (Chinchilla) & Weight Tying:** sempre equilibrar parâmetros e tokens (~20 tokens/parâmetro). Modelos de ~1M saturam em ~200k histórias (~44M tokens); para ~480M tokens/idioma (2,1M histórias), escalar para `15M–30M` parâmetros. **Weight Tying** só deve ser usado como otimizador de qualidade quando `d_model >= 256` (onde embeddings são ~15–30% do modelo); em modelos ultra-estreitos (`d_model=64`, `dgx_05`), cortar 60% dos parâmetros gera *underfitting* severo, valendo apenas como trade-off de compactação de Flash.
+  5. **Treinamento orientado a Steps (padrão a partir do `dgx_05`):** preferir `MAX_STEPS` + `EVAL_EVERY_STEPS` com `train_dataset.repeat()` em vez de `EPOCHS` — garante orçamento exato de updates independentemente do tamanho do dataset, validação frequente em corpora grandes (ex.: a cada 5k steps) e retomada precisa via `completed_steps`.
 
 ---
 
@@ -76,7 +82,8 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
 - **Shadowing da pasta local `tokenizers/`:** sempre usar `sys.path.append(...)` (nunca `sys.path.insert(0, ...)`).
 - **Datasets grandes (2M+ amostras) no TF:** `tf.data.Dataset.from_tensor_slices` falha acima de **2 GB** (limite do Protobuf). Usar `np.int16` (quando `vocab <= 32767`), tokenização em chunks com `encode_batch` (Rust) e `tf.data.Dataset.from_generator` com `rng.permutation` global por época e `output_signature` estática.
 - **Resolução dinâmica de diretórios:** `REPO_ROOT` busca `dataset/raw/TinyStories-pt-BR/data`; `MODEL_DIRECTORY` busca `model.py` nos pais (exceto em `export/`, que é 100% autocontido).
-- **XLA (`jit_compile=True`) + `mixed_bfloat16` no TF 2.18 / H100:** `tf.cast(logits, tf.float32)` em `masked_loss`, `step + 1.0` no Noam schedule (evita `rsqrt(0)`), `optimizer.build(transformer.trainable_variables)` antes do XLA, `drop_remainder=True` só no treino.
+- **XLA (`jit_compile=True`) + `mixed_bfloat16` no TF 2.18 / H100:** `tf.cast(logits, tf.float32)` em `masked_loss`, `step + 1.0` no Noam schedule (evita `rsqrt(0)`), `optimizer.build(transformer.trainable_variables)` antes do XLA, `drop_remainder=True` só no treino, e `os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"` **antes** de importar o TF (silencia o flood de `ptxas warning: Registers are spilled...`). No `TiedEmbeddingOutput`, fazer cast explícito de `embedding_layer.embeddings` e `bias` para `inputs.dtype`.
+- **Sincronização Git no DGX:** sempre rodar `git fetch origin` **antes** de `git reset --hard origin/main` (nesta ordem, sem `git pull`) para atualizar o DGX após commits vindos do PC local — isso substitui arquivos `untracked` que passaram a ser versionados no remoto sem apagar `dataset/raw/` nem `checkpoints/` (ignorados no `.gitignore`).
 - **Exportação TFLite / TFLite Micro (Keras 3 / TF 2.18 → ESP32-S3):**
   - *Restore `tf.train.Checkpoint` Keras 3:* pesos ficam em `optimizer/_trainable_variables/...`; sempre restaurar com `optimizer.build(...)` + `assert sanity_loss < 1.5` (ou carregar `best_model.weights.h5` direto).
   - *Pesos em `tf.constant`:* extrair via `layer.get_weights()` (elimina `READ_VARIABLE` vazios do Keras 3) e usar `Dense` 2D para fundir em `FULLY_CONNECTED`.

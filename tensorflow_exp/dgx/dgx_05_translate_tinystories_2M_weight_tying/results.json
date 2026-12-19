@@ -1,0 +1,46 @@
+{
+  "experiment": "dgx_05_translate_tinystories_2M_weight_tying",
+  "framework": "tensorflow 2.18.1",
+  "params": 699904,
+  "best_weights_file": "best_model.weights.h5",
+  "tokenizer_type": "bpe_bytelevel_8k_bilingual",
+  "config": {
+    "d_model": 64,
+    "num_layers": 2,
+    "ffn_units": 128,
+    "num_heads": 4,
+    "vocab_size": 8192,
+    "tie_weights": true,
+    "max_source_length": 512,
+    "max_target_length": 512,
+    "batch_size": 128,
+    "eval_batch_size": 256,
+    "warmup_steps": 2000,
+    "max_steps": 200000,
+    "eval_every_steps": 5000,
+    "early_stopping_patience": 6,
+    "mixed_precision": "mixed_bfloat16",
+    "jit_compile": true,
+    "seed": 42
+  },
+  "training": {
+    "steps_per_epoch_equiv": 16458,
+    "steps_ran": 200000,
+    "best_step": 200000,
+    "epochs_equiv_ran": 12.15
+  },
+  "splits": {
+    "train_pairs": 2106738,
+    "discarded_train_pairs": 0,
+    "removed_train_overlap": 7751,
+    "validation_pairs": 4950,
+    "discarded_validation_pairs": 0,
+    "removed_validation_overlap": 50,
+    "test_pairs": 21990,
+    "discarded_test_pairs": 0
+  },
+  "best_validation_loss": 0.8546034693717957,
+  "test_loss": 0.8135,
+  "test_perplexity": 2.2557,
+  "test_accuracy": 0.8116
+}
