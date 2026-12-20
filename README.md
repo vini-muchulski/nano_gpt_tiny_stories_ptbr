@@ -39,10 +39,14 @@ nano_gpt_tiny_stories_ptbr/
 ├── pytorch_exp/                                                  # Reservado para futuros experimentos em PyTorch
 ├── export/                                                       # Pipelines autocontidas de exportação (TFLite / ESP32-S3)
 │   └── dgx_tensorflow_exp_mini_model/
-│       └── dgx_02_translate_tinystories_200k_batch_optimization/
-│           ├── export_tflite.ipynb                               # Restauração FP32, conversão & quantização TFLite
-│           ├── evaluate_tflite.ipynb                             # Auditoria ESP32-S3, métricas, traduções & relatório
-│           └── artifacts_tflite/                                 # .tflite, export_manifest.json e evaluation_report.json
+│       ├── dgx_02_translate_tinystories_200k_batch_optimization/ # Exportação d=64 (4k BPE) — melhor Full INT8 (1,13 MB)
+│       │   ├── export_tflite.ipynb                               # Restauração FP32, conversão & quantização TFLite
+│       │   ├── evaluate_tflite.ipynb                             # Auditoria ESP32-S3, métricas, traduções & relatório
+│       │   └── artifacts_tflite/                                 # .tflite, export_manifest.json e evaluation_report.json
+│       └── dgx_06_translate_tinystories_2M_expanded_model/       # Exportação d=128 (8k ByteLevel Tied) — melhor qualidade (3,95 MB W8A32)
+│           ├── export_tflite.ipynb
+│           ├── evaluate_tflite.ipynb
+│           └── artifacts_tflite/
 ├── archive/                                                      # Códigos e estudos anteriores preservados
 ├── README.md
 └── AGENTS.md
@@ -70,7 +74,7 @@ Arquitetura base inicial (`local/01`–`dgx_05`): Encoder–Decoder Transformer 
 - **Gargalo de capacidade (`dgx_02` vs `dgx_03`):** o pipeline de 2,11M rodou perfeitamente (`int16` 4,31 GB + `from_generator` + `encode_batch` Rust), mas mostrou que a rede de **958k params já satura em ~200k histórias (~44M tokens)**. Para aproveitar os **~466M tokens** por idioma do dataset completo, o próximo passo pós-`dgx_04` é escalar o modelo para `15M–30M` parâmetros (`d_model=256, L=4..6`).
 - **Salto gigante com o novo tokenizador (`dgx_04` — Campeão):** trocar para o **`ByteLevel` BPE 8.192 bilíngue** (com `WARMUP_STEPS=2000` nos 2,11M, mantendo a mesma arquitetura `d=64, L=2, H=4, FFN=128`, `1,75M` params) derrubou o `test_loss` para **`0.6430`**, `test_perplexity` para **`1.9023`** e elevou a `test_accuracy` para **`84.35%`** (**+2,90 pp** sobre `dgx_02` e **+3,43 pp** sobre `dgx_03`), mesmo com o dobro de classes (`8.192`). Qualitativamente, eliminou 100% dos espaços quebrados, preservou parágrafos `\n\n`, pontuação e nomes próprios (`Bubbles`, `Spot`, `Kitty`) e passou a traduzir palavras mais difíceis (`"soaking" → "encharcado"`). O tokenizador canônico está salvo em [`tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`](tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json) (`541.9 KB`, 0 `[UNK]`, 100% lossless).
 - **Weight Tying 3-way, Pipeline por Steps & Limite de Capacidade em `d_model=64` (`dgx_05`):** compartilhar a matriz de embedding (`8192 × 64`) entre Encoder, Decoder e projeção de saída (`TiedEmbeddingOutput`) cortou **-60% dos parâmetros** (`1.748.480 → 699.904`) e reduziu o tempo total pela metade (**1h 49min** vs **3h 42min** no `dgx_04`), validando a nova pipeline orientada a **steps** e o silenciamento do flood de `ptxas warning` (`TF_CPP_MIN_LOG_LEVEL=2`). Mesmo sendo **27% menor** que `dgx_03` (`958k` params) e classificando o dobro de classes (`8.192`), o `dgx_05` **superou o `dgx_03`** (`test_loss 0.8135` vs `0.8144`; `acc 81.16%` vs `80.92%`), mas caiu frente ao `dgx_04` por *underfitting* no corpo de apenas `167k` params.
-- **Realocação de Parâmetros & *Sweet Spot* ESP32-S3 (`dgx_06` — Campeão Absoluto 🏆):** realocar os parâmetros economizados pelo Weight Tying 3-way para quadruplicar o corpo do Transformer (**`d_model=128, L=2, H=4, FFN=256`** → `663k` no corpo vs `167k` nos anteriores) resultou em **`1.719.296` parâmetros** (**29k a menos** que o `dgx_04`!), mas derrubou a `test_loss` em **-39,8%** (`0.6430 → 0.3871`), a perplexidade para **`1.4727`** e levou a `test_accuracy` para **`89.89%`** (**+5,54 pp** sobre o `dgx_04`), em apenas **2h 09min** (já superando o `dgx_04` final no `step 10.000`, com ~7 min de treino!). As traduções soam quase nativas em português e o modelo ainda cabe em **~2,8 MB INT8** (Encoder + Decoder separados) para embarque no **ESP32-S3 via LittleFS**.
+- **Realocação de Parâmetros & *Sweet Spot* ESP32-S3 (`dgx_06` — Campeão Absoluto 🏆):** realocar os parâmetros economizados pelo Weight Tying 3-way para quadruplicar o corpo do Transformer (**`d_model=128, L=2, H=4, FFN=256`** → `663k` no corpo vs `167k` nos anteriores) resultou em **`1.719.296` parâmetros** (**29k a menos** que o `dgx_04`!), mas derrubou a `test_loss` em **-39,8%** (`0.6430 → 0.3871`), a perplexidade para **`1.4727`** e levou a `test_accuracy` para **`89.89%`** (**+5,54 pp** sobre o `dgx_04`), em apenas **2h 09min** (já superando o `dgx_04` final no `step 10.000`, com ~7 min de treino!). As traduções soam quase nativas em português e a versão `dynamic_int8` (W8A32) ocupa **`3,95 MB`** (Encoder + Decoder) para embarque no **ESP32-S3 via LittleFS**.
 
 ---
 
@@ -96,3 +100,22 @@ Pipeline autocontida em [`export/dgx_tensorflow_exp_mini_model/dgx_02_translate_
 - **Máscara `-20.0` vs. `-1e9`:** trocar `-1e9 → -20.0` elevou o Full INT8 de `31.52% → 73.65%` de acurácia e `+31` pontos de BLEU.
 - **`DecoderStep` (`gather(axis=0)` antes do `Dense(4096)`):** reduziu a arena de `2.592 KB → 72 KB` (**36× menos RAM**) e acelerou ~32% vs. `FullSeq`.
 - **`W8A16` descartado:** ativações `INT16` simétricas (`zero_point=0`) causaram colapso no `LayerNorm`/`RSQRT`/`BatchMatMul`.
+
+---
+
+## Exportação & Quantização TFLite para ESP32-S3 (`dgx_06`)
+
+Pipeline autocontida em [`export/dgx_tensorflow_exp_mini_model/dgx_06_translate_tinystories_2M_expanded_model/`](export/dgx_tensorflow_exp_mini_model/dgx_06_translate_tinystories_2M_expanded_model/), carregando `best_model.weights.h5` direto com suporte a `TiedEmbeddingOutput` (`_freeze_output_projection`) e tokenizador único `ByteLevel` BPE 8k.
+
+| Variante | L | Quant | Flash (KB) | Arena est. (KB) | Ops | Test Loss | PPL | Acc | BLEU | chrF | Host (enc / dec) |
+| :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `keras_fp32_L64` *(ref)* | 64 | FP32 | 6.716 | — | — | 0.7234 | 2.06 | 86.64% | 73.27 | 82.24 | — |
+| `len64_fp32` | 64 | FP32 | 10.929 | 192 | 11 | 0.7233 | 2.06 | 86.64% | 73.27 | 82.24 | 0.45 / 0.78 ms |
+| **`len64_dynamic_int8` 🏆** | **64** | **W8A32** | **4.041** | **192** | **12** | **0.7231** | **2.06** | **86.47%** | **72.96** | **82.16** | **0.45 / 0.77 ms** |
+| `len64_w8a8_safe` | 64 | Full INT8 | 4.132 | 112 | 13 | 3.1037 | 22.28 | 44.80% | 20.70 | 46.66 | 0.86 / 1.40 ms |
+| **`len128_dynamic_int8`** | **128** | **W8A32** | **4.153** | **672** | **12** | **0.5697** | **1.77** | **87.97%** | **73.77** | **83.77** | **1.03 / 1.75 ms** |
+| `len128_w8a8_safe` | 128 | Full INT8 | 4.160 | 192 | 13 | 3.5748 | 35.69 | 37.72% | 12.65 | 41.88 | 1.90 / 3.21 ms |
+
+### Achados do `dgx_06` Exportado (Escolha para ESP32-S3 LittleFS)
+- **Melhor qualidade embarcada (`dgx_06 / len64_dynamic_int8`):** `1,36 MB (Enc) + 2,68 MB (Dec)` = **`3,95 MB` Flash**, arena est. **`~192 KB`**, **12 opcodes TFLM limpos**, **`BLEU 72.96` / `chrF 82.16` / `Acc 86.47%`** (praticamente zero perda frente ao FP32; `+21,9 BLEU` sobre o `dgx_02` W8A8). Para frases mais longas em PSRAM 8 MB, `len128_dynamic_int8` entrega `BLEU 73.77` em `4,06 MB`.
+- **Por que `w8a8` (Full INT8 estático) degradou no `dgx_06` (`BLEU 73 → 20.7`):** em modelos mais capazes (`d_model=128`, `loss 0.38`, `8.192` classes), outliers de ativação nas residuais/`LayerNorm` estouram a resolução do quantizador INT8 *per-tensor*. Para Full INT8 puro (ESP-NN SIMD) e mínima Flash (`1,13 MB`), o **`dgx_02 / len64_w8a8_safe`** (`BLEU 51.06`) segue como melhor opção; para recuperar `w8a8` no `dgx_06`, o caminho seria **SmoothQuant** ou quantização seletiva (mantendo `LayerNorm`/`Softmax` em FP32).

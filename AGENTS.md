@@ -50,11 +50,15 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
    - Resultado (`results.json`): `best_step=200.000`, `Val 0.8546`, `Test Loss 0.8135`, `Test PPL 2.2557`, `Test Acc 81.16%`. Superou o `dgx_03` com 27% menos params, mas provou que cortar embeddings sem reforçar o corpo (`167k` params) gera *underfitting*.
 8. **`tensorflow_exp/dgx/dgx_06_translate_tinystories_2M_expanded_model/` — CONCLUÍDO (Campeão Absoluto 🏆 — *Sweet Spot* ESP32-S3)**
    - Expandiu o corpo para **`d_model=128, L=2, H=4, FFN=256`** (`662.528` params no corpo — **4×** maior) mantendo **3-way Weight Tying** (`[8192, 128]`): **`1.719.296` params totais** (**29k a menos** que `dgx_04`!), `B=128`, `WARMUP_STEPS=2000`, `MAX_STEPS=200_000`, `EVAL_EVERY_STEPS=5_000`, H100 BF16+XLA.
-   - Executado em **2h 09min** (`7.730,6s`, `~191s/5k steps`, **-42%** vs `dgx_04`), salvando `best_model.weights.h5` (`6,90 MB` FP32 → **~2,8 MB** INT8 Encoder+Decoder separados para ESP32-S3 LittleFS).
-   - Resultado (`results.json`): `best_step=200.000`, **`Val 0.4125`**, **`Test Loss 0.3871`** (**-39,8%** vs `dgx_04`), **`Test PPL 1.4727`**, **`Test Acc 89.89%`** (**+5,54 pp** vs `dgx_04`). Já superou o `dgx_04` final no `step 10.000` (~7 min). Traduções quase nativas (nota: usar leve `repetition_penalty` na inferência para evitar repetições raras do *greedy decoding* em títulos como `"Mrs. Miller"`).
-9. **Próximos passos (pós-`dgx_06` — último experimento de treino TF no momento):**
-   - **Exportar `dgx_06` (`89.89%`, `~2,8 MB` INT8) — e opcionalmente `dgx_04` (`84.35%`, `~1,85 MB` INT8) — para TFLite INT8 / ESP32-S3 (LittleFS):** em nova pasta autocontida sob `export/`, carregando `best_model.weights.h5` direto e transpondo `shared_embedding` para `out_w` no `ExportDecoderStep` (por conta do Weight Tying).
-   - **Firmware ESP32-S3:** ESP-IDF + `esp-tflite-micro` + LittleFS + tokenizador `ByteLevel` BPE em C + `repetition_penalty` leve no loop autoregressivo.
+   - Executado em **2h 09min** (`7.730,6s`, `~191s/5k steps`, **-42%** vs `dgx_04`), salvando `best_model.weights.h5` (`6,90 MB` FP32).
+   - Resultado (`results.json`): `best_step=200.000`, **`Val 0.4125`**, **`Test Loss 0.3871`** (**-39,8%** vs `dgx_04`), **`Test PPL 1.4727`**, **`Test Acc 89.89%`** (**+5,54 pp** vs `dgx_04`). Já superou o `dgx_04` final no `step 10.000` (~7 min).
+9. **`export/dgx_tensorflow_exp_mini_model/dgx_06_translate_tinystories_2M_expanded_model/` — CONCLUÍDO (Pronto para ESP32-S3 via LittleFS)**
+   - `export_tflite.ipynb` + `evaluate_tflite.ipynb` validados (carregando `best_model.weights.h5` direto, `_freeze_output_projection` para `TiedEmbeddingOutput`, `ByteLevel 8k`). `len64_fp32` empatou 100% com Keras FP32 (`BLEU 73.27`, `Acc 86.64%`).
+   - **Vencedor em qualidade (`len64_dynamic_int8`, W8A32):** `1,36 MB + 2,68 MB = 3,95 MB` Flash, arena est. `~192 KB`, **12 opcodes TFLM limpos**, **`Test Loss 0.7231`, `Acc 86.47%`, `BLEU 72.96`, `chrF 82.16`** (~0% de perda vs FP32). Em `L=128`, `len128_dynamic_int8` atinge `BLEU 73.77` / `Acc 87.97%` em `4,06 MB` (arena est. `~672 KB`).
+   - **Achado crítico no `w8a8` estático:** no `dgx_06` (`d=128`, `8.192` classes), o `w8a8` per-tensor degradou (`BLEU 20.70`, `Acc 44.80%`) por outliers de ativação em residuais/`LayerNorm`. Assim, temos dois candidatos complementares para LittleFS no ESP32-S3: **`dgx_06 / len64_dynamic_int8`** (qualidade máxima, `3,95 MB`, W8A32) e **`dgx_02 / len64_w8a8_safe`** (Full INT8 SIMD, `1,13 MB`, `BLEU 51.06`).
+10. **Próximos passos:**
+   - **Firmware ESP32-S3 (LittleFS):** ESP-IDF + `esp-tflite-micro` + LittleFS testando **`dgx_06 / len64_dynamic_int8`** (`3,95 MB`, 12 ops) e **`dgx_02 / len64_w8a8_safe`** (`1,13 MB`, 13 ops) + tokenizador `ByteLevel` BPE em C + `repetition_penalty` leve no loop autoregressivo.
+   - **Opcional (se precisar de Full INT8 rápido no `dgx_06`):** aplicar **SmoothQuant** ou quantização mista seletiva (`LayerNorm`/`Softmax` em FP32).
    - **Escala futura (PC/DGX, não embarcado):** `d_model=256, L=4, H=8, FFN=1024` + Weight Tying (`9,48M` params) + `AdamW` / Cosine Decay + `sacrebleu` (BLEU/chrF).
    - **`pytorch_exp/`:** iniciar experimentos de nanoGPT/PyTorch reutilizando `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json` quando o usuário solicitar.
 
@@ -93,6 +97,8 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
   - *Máscara INT8:* usar **`-20.0`** (nunca `-1e9`, que colapsa o W8A8 de `73.7%` → `31.5%`).
   - *`LayerNorm` & `W8A16`:* usar `diff = x - mean; diff * diff` (elimina `SQUARED_DIFFERENCE`); evitar `W8A16` neste Transformer (colapso de `INT16` simétrico em `LayerNorm`/`RSQRT`/`BatchMatMul`).
   - *`DecoderStep`:* `tf.gather(..., axis=0)` antes de `output_projection` reduz arena de `2.592 KB → 72 KB` (36×).
+  - *`TiedEmbeddingOutput` & `int16`:* usar `_freeze_output_projection()` (extrai `embedding.T` + `bias` como `tf.constant`) e sempre dar `.astype(np.int32)` em arrays vindos de `encode_parallel_pairs` (que retorna `np.int16` no `dgx_03+`) antes de passar para `tf.function` / `Interpreter`.
+  - *Outliers em `W8A8` per-tensor (`d_model >= 128`):* modelos mais capazes acumulam outliers de ativação nas residuais/`LayerNorm`, degradando `w8a8` estático (`dgx_06`: `BLEU 73 → 20.7`). Usar **`dynamic_int8` (W8A32)** para preservar 99,6% do FP32 (`BLEU 72.96`) ou aplicar SmoothQuant/QAT se precisar de Full INT8.
 - **Download do Hugging Face (`httpx2` + `brotli`):** passar `headers={"Accept-Encoding": "gzip, deflate"}` se der `TypeError: process() takes no keyword arguments`. Dataset público (sem `HF_TOKEN`).
 
 ---
