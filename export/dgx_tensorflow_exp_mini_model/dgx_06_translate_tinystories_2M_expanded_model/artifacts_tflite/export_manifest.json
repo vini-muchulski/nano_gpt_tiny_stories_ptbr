@@ -1,0 +1,145 @@
+{
+  "experiment": "dgx_06_translate_tinystories_2M_expanded_model",
+  "framework": "tensorflow 2.18.1",
+  "weights_source": "/home/jovyan/work/Local/nano_gpt_tiny_stories_ptbr/export/dgx_tensorflow_exp_mini_model/dgx_06_translate_tinystories_2M_expanded_model/dgx_06_translate_tinystories_2M_expanded_model/checkpoints/transformer_2M_d128_bpe8k_tied_b128_bf16/best_model.weights.h5",
+  "clean_weights_file": "transformer_dgx06_fp32.weights.h5",
+  "best_step": 200000,
+  "best_validation_loss": 0.41253334283828735,
+  "params": 1719296,
+  "tokenizer_type": "bpe_bytelevel_8k_bilingual",
+  "model_config": {
+    "d_model": 128,
+    "num_layers": 2,
+    "ffn_units": 256,
+    "num_heads": 4,
+    "tie_weights": true,
+    "dropout_rate": 0.1,
+    "train_max_len": 512,
+    "vocab_size_en": 8192,
+    "vocab_size_pt": 8192,
+    "pad_id": 0,
+    "unk_id": 1,
+    "start_id": 2,
+    "end_id": 3
+  },
+  "calibration": {
+    "split": "train (Opção B, zero overlap com val/test)",
+    "num_samples": 200,
+    "steps_per_sample": 4,
+    "seed": 42
+  },
+  "sanity_check_keras_fp32": {
+    "L512": {
+      "loss": 0.3674,
+      "perplexity": 1.444,
+      "token_accuracy": 0.9033
+    },
+    "L64": {
+      "loss": 0.6911,
+      "perplexity": 1.9958,
+      "token_accuracy": 0.8713
+    }
+  },
+  "variants": {
+    "len64_fp32": {
+      "src_len": 64,
+      "tgt_len": 64,
+      "mask_value": -20.0,
+      "quant_mode": "fp32",
+      "decoder_type": "step",
+      "encoder": {
+        "file": "len64_fp32_encoder.tflite",
+        "size_kb": 5177.03,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "decoder": {
+        "file": "len64_fp32_decoder.tflite",
+        "size_kb": 5751.88,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "total_size_kb": 10928.91
+    },
+    "len64_dynamic_int8": {
+      "src_len": 64,
+      "tgt_len": 64,
+      "mask_value": -20.0,
+      "quant_mode": "dynamic_int8",
+      "decoder_type": "step",
+      "encoder": {
+        "file": "len64_dynamic_int8_encoder.tflite",
+        "size_kb": 1358.71,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "decoder": {
+        "file": "len64_dynamic_int8_decoder.tflite",
+        "size_kb": 2681.96,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "total_size_kb": 4040.67
+    },
+    "len64_w8a8_safe": {
+      "src_len": 64,
+      "tgt_len": 64,
+      "mask_value": -20.0,
+      "quant_mode": "w8a8",
+      "decoder_type": "step",
+      "encoder": {
+        "file": "len64_w8a8_safe_encoder.tflite",
+        "size_kb": 1356.2,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "decoder": {
+        "file": "len64_w8a8_safe_decoder.tflite",
+        "size_kb": 2776.27,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "total_size_kb": 4132.47
+    },
+    "len128_dynamic_int8": {
+      "src_len": 128,
+      "tgt_len": 128,
+      "mask_value": -20.0,
+      "quant_mode": "dynamic_int8",
+      "decoder_type": "step",
+      "encoder": {
+        "file": "len128_dynamic_int8_encoder.tflite",
+        "size_kb": 1390.71,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "decoder": {
+        "file": "len128_dynamic_int8_decoder.tflite",
+        "size_kb": 2761.96,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "total_size_kb": 4152.67
+    },
+    "len128_w8a8_safe": {
+      "src_len": 128,
+      "tgt_len": 128,
+      "mask_value": -20.0,
+      "quant_mode": "w8a8",
+      "decoder_type": "step",
+      "encoder": {
+        "file": "len128_w8a8_safe_encoder.tflite",
+        "size_kb": 1364.2,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "decoder": {
+        "file": "len128_w8a8_safe_decoder.tflite",
+        "size_kb": 2796.27,
+        "strict_opset": true,
+        "fallback_reason": null
+      },
+      "total_size_kb": 4160.47
+    }
+  }
+}
