@@ -8,7 +8,7 @@ Repositório organizado para experimentos de NLP (tradução EN ↔ PT-BR, embar
 
 - **Fonte:** `DominuZ/TinyStories-pt-BR` (~2,11M histórias em `train`, 21.990 em `validation`)
 - **Colunas:** `text_en` (EN) e `text` (PT-BR)
-- **Download:** [dataset/download_dataset_tiny_stories_ptbr.ipynb](dataset/download_dataset_tiny_stories_ptbr.ipynb) salva os Parquets em `dataset/raw/TinyStories-pt-BR/`.
+- **Download:** [dataset/download_dataset_tiny_stories_ptbr.ipynb](dataset/download_dataset_tiny_stories_ptbr.ipynb) ou via CLI [dataset/script_download_dataset_tiny_stories_ptbr.py](dataset/script_download_dataset_tiny_stories_ptbr.py) (`--parquet-only`, pronto para Colab/terminal), salvando os Parquets em `dataset/raw/TinyStories-pt-BR/`.
 - **Volume de tokens no split `train` completo (`2.106.738` pares válidos):**
   - BPE 4k antigo (`Whitespace` separado): `~221` tokens/história → **~466M EN + ~466M PT (~932M total)**.
   - BPE 8k novo (`ByteLevel` bilíngue): `~229,8` EN / `~227,6` PT (`p95 ≈ 470`) → **~484M EN + ~480M PT (~964M total)**, com **0 `[UNK]`** e round-trip 100% lossless.
@@ -22,20 +22,28 @@ Repositório organizado para experimentos de NLP (tradução EN ↔ PT-BR, embar
 ```text
 nano_gpt_tiny_stories_ptbr/
 ├── dataset/                                                      # Compartilhado entre TensorFlow e PyTorch
-│   ├── download_dataset_tiny_stories_ptbr.ipynb                  # Download do Hugging Face
+│   ├── download_dataset_tiny_stories_ptbr.ipynb                  # Download do Hugging Face (Jupyter)
+│   ├── script_download_dataset_tiny_stories_ptbr.py              # Download CLI/módulo (ideal para Colab/terminal)
 │   ├── raw/TinyStories-pt-BR/                                    # Parquets originais (ignorado no Git)
 │   └── processed/                                                # Dados pré-processados (ignorado no Git)
+├── docs/                                                         # Guias técnicos reutilizáveis
+│   ├── MODELS.md                                                 # Diagramas e detalhes das arquiteturas (treino vs. TFLM)
+│   └── OPTIMIZE_BATCH.md                                         # Guia universal de batch size, steps e GPUs
 ├── tokenizers/                                                   # Tokenizadores canônicos compartilhados (ex.: ByteLevel 8k)
 ├── tensorflow_exp/                                               # Experimentos em TensorFlow/Keras 2.18
 │   ├── local/                                                    # Rodados localmente (RTX 3090 24 GB)
-│   │   └── 01_translate_tinystories_200k/                        # Baseline FP32 (B=8, 5 épocas)
-│   └── dgx/                                                      # Rodados no servidor DGX (H100 80 GB)
-│       ├── dgx_01_translate_tinystories_200k/                    # Baseline FP32 (B=128, 20 épocas)
-│       ├── dgx_02_translate_tinystories_200k_batch_optimization/ # BF16 + XLA (B=64, 40 épocas) — Campeão 958k
-│       ├── dgx_03_translate_tinystories_2M_batch_optimization/   # 2,11M amostras, BF16 + XLA (B=128, 12 épocas)
-│       ├── dgx_04_translate_tinystories_2M_new_tokenizer/        # 2,11M + ByteLevel BPE 8k bilíngue
-│       ├── dgx_05_translate_tinystories_2M_weight_tying/         # 2,11M + ByteLevel 8k + Weight Tying 3-way + loop por steps
-│       └── dgx_06_translate_tinystories_2M_expanded_model/       # 2,11M + d=128 + Weight Tying (Sweet Spot ESP32-S3) — Campeão 🏆
+│   │   ├── 01_translate_tinystories_200k/                        # Baseline FP32 (B=8, 5 épocas)
+│   │   └── 07_translate_tinystories_2M_expanded_model/           # Réplica local do dgx_06 (BF16+XLA, B=64, 200k steps)
+│   ├── dgx/                                                      # Rodados no servidor DGX (H100 80 GB)
+│   │   ├── dgx_01_translate_tinystories_200k/                    # Baseline FP32 (B=128, 20 épocas)
+│   │   ├── dgx_02_translate_tinystories_200k_batch_optimization/ # BF16 + XLA (B=64, 40 épocas) — Campeão 958k
+│   │   ├── dgx_03_translate_tinystories_2M_batch_optimization/   # 2,11M amostras, BF16 + XLA (B=128, 12 épocas)
+│   │   ├── dgx_04_translate_tinystories_2M_new_tokenizer/        # 2,11M + ByteLevel BPE 8k bilíngue
+│   │   ├── dgx_05_translate_tinystories_2M_weight_tying/         # 2,11M + ByteLevel 8k + Weight Tying 3-way + loop por steps
+│   │   └── dgx_06_translate_tinystories_2M_expanded_model/       # 2,11M + d=128 + Weight Tying (Sweet Spot ESP32-S3) — Campeão 🏆
+│   └── colab/                                                    # Scripts CLI prontos para Google Colab (T4/L4/A100)
+│       ├── TRAIN_COLAB.md                                        # Passo a passo para rodar e retomar via Google Drive
+│       └── colab_06_translate_tinystories_2M_expanded_model/     # train.py + utils.py + model.py (auto-GPU/RAM + ETA)
 ├── pytorch_exp/                                                  # Reservado para futuros experimentos em PyTorch
 ├── export/                                                       # Pipelines autocontidas de exportação (TFLite / ESP32-S3)
 │   └── dgx_tensorflow_exp_mini_model/
@@ -65,16 +73,17 @@ Arquitetura base inicial (`local/01`–`dgx_05`): Encoder–Decoder Transformer 
 | `dgx/dgx_04` | 2,11M / 8k ByteLevel / `d=64` | 1.748.480 | H100 (BF16 + XLA) | 128 | 12 (12) | 197.496 | 1045s | 0.6771* | 0.6430 | 1.9023 | 84.35% |
 | `dgx/dgx_05` | 2,11M / 8k Tied / `d=64` | **699.904** | H100 (BF16 + XLA) | 128 | 12,15† (200k) | 200.000 | ~539s† | 0.8546* | 0.8135 | 2.2557 | 81.16% |
 | **`dgx/dgx_06` 🏆** | **2,11M / 8k Tied / `d=128`** | **1.719.296** | **H100 (BF16 + XLA)** | **128** | **12,15† (200k)** | **200.000** | **~636s†** | **0.4125*** | **0.3871** | **1.4727** | **89.89%** |
+| `local/07` | 2,11M / 8k Tied / `d=128` | 1.719.296 | RTX 3090 (BF16 + XLA) | 64 | 6,08† (200k) | 200.000 | ~3009s† | 0.4323* | 0.4059 | 1.5007 | 89.52% |
 
-*\*`val_loss` de `dgx_03`–`dgx_06` veio dos primeiros 5k do `train` (ligeiramente mais difíceis que os 5k da posição 200k do `dgx_02`); o `test` (`21.990` pares) é idêntico.*
-*†`dgx_05` e `dgx_06` usaram loop orientado a **steps** (`MAX_STEPS=200k`, `EVAL_EVERY_STEPS=5k`, `best_step=200k`): **1h 49min** (`~162s/5k`) no `dgx_05` e **2h 09min** (`~191s/5k`) no `dgx_06`, contra **3h 42min** no `dgx_04`.*
+*\*`val_loss` de `dgx_03`–`dgx_06` e `local/07` veio dos primeiros 5k do `train` (ligeiramente mais difíceis que os 5k da posição 200k do `dgx_02`); o `test` (`21.990` pares) é idêntico.*
+*†`dgx_05`, `dgx_06` e `local/07` usaram loop orientado a **steps** (`MAX_STEPS=200k`, `EVAL_EVERY_STEPS=5k`, `best_step=200k`): **1h 49min** (`~162s/5k`) no `dgx_05`, **2h 09min** (`~191s/5k`) no `dgx_06` e **5h 05min** (`~456s/5k`) no `local/07` (RTX 3090).*
 
 ### Principais Achados de Treinamento
 - **Batch Size × Steps × Hardware (`local/01` vs `dgx_01` vs `dgx_02`):** o que move os pesos são os **steps** ($\lceil N/B \rceil$ por época), não apenas as épocas. No `dgx_02`, combinar `mixed_bfloat16` + XLA (`jit_compile=True`) + `BATCH_SIZE=64` (abaixo do *critical batch size*) manteve a H100 rápida (`46,7s/época`, 10,2× mais rápida que a RTX 3090) **com ~121k steps**, reduzindo o `test_loss` em **-19,4%** (`0.9877 → 0.7957`) sem alterar 1 parâmetro.
 - **Gargalo de capacidade (`dgx_02` vs `dgx_03`):** o pipeline de 2,11M rodou perfeitamente (`int16` 4,31 GB + `from_generator` + `encode_batch` Rust), mas mostrou que a rede de **958k params já satura em ~200k histórias (~44M tokens)**. Para aproveitar os **~466M tokens** por idioma do dataset completo, o próximo passo pós-`dgx_04` é escalar o modelo para `15M–30M` parâmetros (`d_model=256, L=4..6`).
 - **Salto gigante com o novo tokenizador (`dgx_04` — Campeão):** trocar para o **`ByteLevel` BPE 8.192 bilíngue** (com `WARMUP_STEPS=2000` nos 2,11M, mantendo a mesma arquitetura `d=64, L=2, H=4, FFN=128`, `1,75M` params) derrubou o `test_loss` para **`0.6430`**, `test_perplexity` para **`1.9023`** e elevou a `test_accuracy` para **`84.35%`** (**+2,90 pp** sobre `dgx_02` e **+3,43 pp** sobre `dgx_03`), mesmo com o dobro de classes (`8.192`). Qualitativamente, eliminou 100% dos espaços quebrados, preservou parágrafos `\n\n`, pontuação e nomes próprios (`Bubbles`, `Spot`, `Kitty`) e passou a traduzir palavras mais difíceis (`"soaking" → "encharcado"`). O tokenizador canônico está salvo em [`tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`](tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json) (`541.9 KB`, 0 `[UNK]`, 100% lossless).
 - **Weight Tying 3-way, Pipeline por Steps & Limite de Capacidade em `d_model=64` (`dgx_05`):** compartilhar a matriz de embedding (`8192 × 64`) entre Encoder, Decoder e projeção de saída (`TiedEmbeddingOutput`) cortou **-60% dos parâmetros** (`1.748.480 → 699.904`) e reduziu o tempo total pela metade (**1h 49min** vs **3h 42min** no `dgx_04`), validando a nova pipeline orientada a **steps** e o silenciamento do flood de `ptxas warning` (`TF_CPP_MIN_LOG_LEVEL=2`). Mesmo sendo **27% menor** que `dgx_03` (`958k` params) e classificando o dobro de classes (`8.192`), o `dgx_05` **superou o `dgx_03`** (`test_loss 0.8135` vs `0.8144`; `acc 81.16%` vs `80.92%`), mas caiu frente ao `dgx_04` por *underfitting* no corpo de apenas `167k` params.
-- **Realocação de Parâmetros & *Sweet Spot* ESP32-S3 (`dgx_06` — Campeão Absoluto 🏆):** realocar os parâmetros economizados pelo Weight Tying 3-way para quadruplicar o corpo do Transformer (**`d_model=128, L=2, H=4, FFN=256`** → `663k` no corpo vs `167k` nos anteriores) resultou em **`1.719.296` parâmetros** (**29k a menos** que o `dgx_04`!), mas derrubou a `test_loss` em **-39,8%** (`0.6430 → 0.3871`), a perplexidade para **`1.4727`** e levou a `test_accuracy` para **`89.89%`** (**+5,54 pp** sobre o `dgx_04`), em apenas **2h 09min** (já superando o `dgx_04` final no `step 10.000`, com ~7 min de treino!). As traduções soam quase nativas em português e a versão `dynamic_int8` (W8A32) ocupa **`3,95 MB`** (Encoder + Decoder) para embarque no **ESP32-S3 via LittleFS**.
+- **Realocação de Parâmetros & *Sweet Spot* ESP32-S3 (`dgx_06` — Campeão Absoluto 🏆 & `local/07`):** realocar os parâmetros economizados pelo Weight Tying 3-way para quadruplicar o corpo do Transformer (**`d_model=128, L=2, H=4, FFN=256`** → `663k` no corpo vs `167k` nos anteriores) resultou em **`1.719.296` parâmetros** (**29k a menos** que o `dgx_04`!), derrubando a `test_loss` em **-39,8%** (`0.6430 → 0.3871`), a perplexidade para **`1.4727`** e a `test_accuracy` para **`89.89%`** (**+5,54 pp** sobre o `dgx_04`), em **2h 09min** na H100. Na réplica local **`local/07`** (RTX 3090 24 GB, `B=64`, `BF16+XLA`, `5h 05min`), mantendo os mesmos `200k` steps (vendo apenas metade dos tokens: `6,08` épocas equiv.), o modelo chegou a **`89.52%`** (`test_loss=0.4059`, `PPL=1.5007`) — apenas `-0,37 pp` da H100 e sem nenhuma repetição no greedy em `"Mrs. Miller"`. A versão `dynamic_int8` (W8A32) ocupa **`3,95 MB`** (Encoder + Decoder) para embarque no **ESP32-S3 via LittleFS**.
 
 ---
 

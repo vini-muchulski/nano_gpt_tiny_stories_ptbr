@@ -5,12 +5,14 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
 ---
 
 ## 1. Estrutura e Responsabilidades
-- `dataset/raw/TinyStories-pt-BR/data/`: 9 shards Parquet originais (`train-00000..00007` ~2,11M linhas; `validation-00000` 21.990 linhas), compartilhados entre `tensorflow_exp/`, `pytorch_exp/` e `export/`. **Nunca versionar no Git.**
+- `dataset/raw/TinyStories-pt-BR/data/`: 9 shards Parquet originais (`train-00000..00007` ~2,11M linhas; `validation-00000` 21.990 linhas), compartilhados entre `tensorflow_exp/`, `pytorch_exp/` e `export/` (baixáveis via `dataset/download_dataset_tiny_stories_ptbr.ipynb` ou `dataset/script_download_dataset_tiny_stories_ptbr.py --parquet-only`). **Nunca versionar no Git.**
   - Volume medido (`2.106.738` pares válidos de treino): BPE 4k antigo ≈ ~466M EN + ~466M PT (~932M); **ByteLevel BPE 8k bilíngue** ≈ **~484M EN + ~480M PT (~964M total)** (`~229` tokens/história).
+- `docs/`: guias técnicos reutilizáveis (`docs/MODELS.md` com diagramas/arquiteturas e `docs/OPTIMIZE_BATCH.md` com guia universal de batch/steps/GPUs).
 - `dataset/processed/`: dados pré-processados/tokenizados compartilhados. **Nunca versionar no Git.**
 - `tokenizers/`: pasta raiz para tokenizadores canônicos compartilhados — já contém [`tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`](tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json) (`541.9 KB`, 0 `[UNK]`, round-trip 100% lossless, pronto para reuso em TF, PyTorch/nanoGPT e ESP32-S3).
 - `tensorflow_exp/local/`: experimentos TensorFlow/Keras executados localmente (**RTX 3090 24 GB**).
 - `tensorflow_exp/dgx/`: experimentos TensorFlow/Keras executados em servidor remoto **DGX (6× H100 80GB HBM3)**.
+- `tensorflow_exp/colab/`: scripts CLI prontos para **Google Colab** (`train.py`, `utils.py`, `model.py` + `TRAIN_COLAB.md`), com auto-detecção de GPU/RAM (T4/L4/A100/H100), progresso/ETA em tempo real e retomada automática via Google Drive.
   - **Atenção:** o agente **não tem acesso direto** ao servidor DGX. Fluxo: editar localmente → usuário dá push no GitHub Desktop e `git fetch origin && git reset --hard origin/main` (ou `git pull`) no DGX → após treino, usuário baixa `.zip` do DGX e atualiza `tensorflow_exp/dgx/`.
 - `export/`: pipelines **100% autocontidas** de exportação e quantização para embarque (ESP32-S3). Não deve buscar código/pesos/tokenizers fora da própria pasta de exportação (apenas o dataset compartilhado em `dataset/raw/`). Separar sempre em `export_tflite.ipynb` (conversão + manifesto) e `evaluate_tflite.ipynb` (auditoria, benchmarks e traduções).
 - `pytorch_exp/`: reservado para futuros experimentos em PyTorch (nanoGPT / modelos modernos). **Não criar arquivos ali sem solicitação explícita.**
@@ -56,7 +58,13 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
    - `export_tflite.ipynb` + `evaluate_tflite.ipynb` validados (carregando `best_model.weights.h5` direto, `_freeze_output_projection` para `TiedEmbeddingOutput`, `ByteLevel 8k`). `len64_fp32` empatou 100% com Keras FP32 (`BLEU 73.27`, `Acc 86.64%`).
    - **Vencedor em qualidade (`len64_dynamic_int8`, W8A32):** `1,36 MB + 2,68 MB = 3,95 MB` Flash, arena est. `~192 KB`, **12 opcodes TFLM limpos**, **`Test Loss 0.7231`, `Acc 86.47%`, `BLEU 72.96`, `chrF 82.16`** (~0% de perda vs FP32). Em `L=128`, `len128_dynamic_int8` atinge `BLEU 73.77` / `Acc 87.97%` em `4,06 MB` (arena est. `~672 KB`).
    - **Achado crítico no `w8a8` estático:** no `dgx_06` (`d=128`, `8.192` classes), o `w8a8` per-tensor degradou (`BLEU 20.70`, `Acc 44.80%`) por outliers de ativação em residuais/`LayerNorm`. Assim, temos dois candidatos complementares para LittleFS no ESP32-S3: **`dgx_06 / len64_dynamic_int8`** (qualidade máxima, `3,95 MB`, W8A32) e **`dgx_02 / len64_w8a8_safe`** (Full INT8 SIMD, `1,13 MB`, `BLEU 51.06`).
-10. **Próximos passos:**
+10. **`tensorflow_exp/local/07_translate_tinystories_2M_expanded_model/` — CONCLUÍDO (Réplica local do `dgx_06` na RTX 3090)**
+   - Mesma arquitetura (`1.719.296` params, `d=128`, Weight Tying 3-way), `mixed_bfloat16` + XLA, `B=64`, `EVAL_B=128`, `MAX_STEPS=200_000` (`6,08` épocas equiv.), `del train_pairs, validation_pairs` após tokenizar.
+   - Executado em **5h 05min** (`18.292s`, `~456s/5k steps`, zero OOM), salvando `best_model.weights.h5` (`6,90 MB`).
+   - Resultado (`results.json`): `best_step=200.000`, `Val 0.4323`, **`Test Loss 0.4059`**, **`Test PPL 1.5007`**, **`Test Acc 89.52%`** (apenas `-0,37 pp` da H100 vendo metade dos tokens, e sem repetição no greedy em `"Mrs. Miller"`).
+11. **`tensorflow_exp/colab/colab_06_translate_tinystories_2M_expanded_model/` & `dataset/script_download_dataset_tiny_stories_ptbr.py` — PRONTO PARA USO**
+   - Pipeline 100% CLI (`train.py` + `utils.py` + `model.py`) + guia `tensorflow_exp/colab/TRAIN_COLAB.md`: auto-detecção GPU/RAM (`BF16` em L4/A100/H100; `FP32` na T4 porque `-1e9` dá `NaN` em `fp16`), proteção de `sys.path` contra shadowing da pasta local `tokenizers/`, progresso/ETA limpo e retomada automática via Google Drive.
+12. **Próximos passos:**
    - **Firmware ESP32-S3 (LittleFS):** ESP-IDF + `esp-tflite-micro` + LittleFS testando **`dgx_06 / len64_dynamic_int8`** (`3,95 MB`, 12 ops) e **`dgx_02 / len64_w8a8_safe`** (`1,13 MB`, 13 ops) + tokenizador `ByteLevel` BPE em C + `repetition_penalty` leve no loop autoregressivo.
    - **Opcional (se precisar de Full INT8 rápido no `dgx_06`):** aplicar **SmoothQuant** ou quantização mista seletiva (`LayerNorm`/`Softmax` em FP32).
    - **Escala futura (PC/DGX, não embarcado):** `d_model=256, L=4, H=8, FFN=1024` + Weight Tying (`9,48M` params) + `AdamW` / Cosine Decay + `sacrebleu` (BLEU/chrF).
@@ -73,6 +81,7 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
   3. Ao escalar $B$ por $k\times$, ajustar o **LR** (regra prática no Adam: $\text{LR} \propto \sqrt{k}$) e recalibrar **`WARMUP_STEPS`** (no Noam schedule, `WARMUP_STEPS` muito alto reduz o pico de LR — por isso `WARMUP_STEPS=2000` rendeu melhor que `4000`).
   4. **Capacidade × Dados (Chinchilla) & Weight Tying:** sempre equilibrar parâmetros e tokens (~20 tokens/parâmetro). Modelos de ~1M saturam em ~200k histórias (~44M tokens); para ~480M tokens/idioma (2,1M histórias), aumentar a capacidade do **corpo** traz ganhos massivos. **Weight Tying** funciona melhor quando os parâmetros economizados nas embeddings são **realocados para um corpo maior** (`dgx_06`: `d=128` + tying → `89.89%` com `1,72M` params vs `dgx_04`: `d=64` sem tying → `84.35%` com `1,75M` params); apenas cortar embeddings mantendo `d=64` (`dgx_05`) gera *underfitting*.
   5. **Treinamento orientado a Steps (padrão a partir do `dgx_05`):** preferir `MAX_STEPS` + `EVAL_EVERY_STEPS` com `train_dataset.repeat()` em vez de `EPOCHS` — garante orçamento exato de updates independentemente do tamanho do dataset, validação frequente em corpora grandes (ex.: a cada 5k steps) e retomada precisa via `completed_steps`.
+  6. **Orçamento prático de Steps (retorno decrescente medido em `dgx_06` e `local/07`):** com Noam, `0 → 50k` steps já entrega ~98,8% da acurácia final (`88,3%`/`87,9%`), `50k → 100k` ganha `+0,60 pp` e dobrar de `100k → 200k` (+100% do tempo) rende apenas `+0,47 pp` (`-0.023` na `val_loss`). **Regra prática:** usar **`50k` steps** para ablações rápidas, **`80k–100k` steps** para treinos padrão (especialmente no Colab/3090, idealmente com **Cosine Decay** para espremer o polimento final sem ir a 200k), e reservar **`200k` steps** apenas para o treino final de produção.
 
 ---
 
