@@ -26,6 +26,9 @@ Firmware ESP-IDF (via PlatformIO) que executa o Transformer `dgx_06` (`len64_dyn
     - `"O menino abriu a porta e viu uma grande bola vermelha esperando por ele."`
     - `"Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo."`
     - `"Primejou de chover, então correram de volta para dentro de casa."`
+- **Teste de parágrafo (`39 -> 38` tokens, `25,1 s`, `634,7 ms/tok`, `eos=True`):**
+  - EN: `"Once there was a cat who was very sleepy. She wanted to go and see the stadium, but she was too sleepy to walk. So she decided to crawl instead."`
+  - PT: `"Havia uma vez uma gata que estava muito sonolenta. Ela queria ir ver o estádio, mas estava muito cansada para caminhar. Então, ela decidiu rastejar em vez disso."`
 
 ## API HTTP
 

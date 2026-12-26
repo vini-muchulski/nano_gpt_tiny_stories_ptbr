@@ -60,7 +60,8 @@ nano_gpt_tiny_stories_ptbr/
 │   ├── docs/                                                     # Playbook de debug TFLM, proveniência e guias de deploy
 │   ├── esp32-s3-code-v2/                                         # dgx_02 len64_w8a8_safe (Full INT8, 1,14 MB, ~3,1 tok/s)
 │   ├── esp32-s3-code-v2-dynamic_int8/                            # dgx_02 len64_dynamic_int8 (W8A32 + SIMD FC, 1,09 MB, ~3,0 tok/s)
-│   └── esp32-s3-code-v6-len64_dynamic_int8/                      # dgx_06 len64_dynamic_int8 (W8A32 + ByteLevel 8k, 3,95 MB, 4/4 paridade)
+│   ├── esp32-s3-code-v6-len64_dynamic_int8/                      # dgx_06 len64_dynamic_int8 (W8A32 + ByteLevel 8k, 3,95 MB, 4/4 paridade)
+│   └── esp32-s3-code-v6-len128_dynamic_int8/                     # dgx_06 len128_dynamic_int8 (W8A32 + ByteLevel 8k, 4,06 MB, 4/4 paridade)
 ├── archive/                                                      # Códigos e estudos anteriores preservados
 ├── README.md
 └── AGENTS.md
@@ -139,13 +140,14 @@ Pipeline autocontida em [`export/dgx_tensorflow_exp_mini_model/dgx_06_translate_
 
 ## Firmware ESP32-S3 (Inferência Embarcada Validada em Hardware)
 
-Três aplicações ESP-IDF/PlatformIO em [`firmware/`](firmware/) validadas em **ESP32-S3 DevKitC-1 N16R8** (16 MB Flash QIO, 8 MB PSRAM OPI, TFLM `v1.4.4`, `esp-nn`, LittleFS, tokenizador BPE on-device em C++ e API HTTP `GET /status`, `POST /translate`, `POST /translate_ids`, com streaming serial token a token):
+Quatro aplicações ESP-IDF/PlatformIO em [`firmware/`](firmware/) validadas em **ESP32-S3 DevKitC-1 N16R8** (16 MB Flash QIO, 8 MB PSRAM OPI, TFLM `v1.4.4`, `esp-nn`, LittleFS, tokenizador BPE on-device em C++ e API HTTP `GET /status`, `POST /translate`, `POST /translate_ids`, com streaming serial token a token):
 
 | Firmware | Modelo / Quant | Modelos (Flash) | Arena usada (Enc / Dec) | PSRAM livre | Latência (Enc / Dec) | Paridade vs. PC `BUILTIN_REF` |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
 | [`esp32-s3-code-v2`](firmware/esp32-s3-code-v2/README.md) | `dgx_02` W8A8 (`vocab 4k` sep.) | `1,14 MB` | `67,8` / `137,7 KB` | `6,01 MB` | `177 ms` / `325 ms/tok` (`3,1 tok/s`) | `source_ids 4/4`; `op=0..3` exato; `op=4` `±1 LSB` double vs. single rounding |
 | [`esp32-s3-code-v2-dynamic_int8`](firmware/esp32-s3-code-v2-dynamic_int8/README.md) | `dgx_02` W8A32 (`vocab 4k` sep.) | `1,09 MB` | `204,6` / `340,5 KB` | `5,79 MB` | `181 ms` / `335 ms/tok` (`3,0 tok/s`) | `source_ids 4/4`; `target_ids 1/4` (quantização dinâmica simétrica vs. assimétrica) |
-| **[`esp32-s3-code-v6-len64_dynamic_int8`](firmware/esp32-s3-code-v6-len64_dynamic_int8/README.md) 🏆** | **`dgx_06` W8A32 (`ByteLevel 8k`)** | **`3,95 MB`** | **`272,1` / `538,0 KB`** | **`2,55 MB`** | **`370 ms` / `635 ms/tok` (`1,57 tok/s`)** | **`source_ids 4/4` e `target_ids 4/4` idênticos ao PC** |
+| **[`esp32-s3-code-v6-len64_dynamic_int8`](firmware/esp32-s3-code-v6-len64_dynamic_int8/README.md) 🏆** | **`dgx_06` `L=64` W8A32 (`ByteLevel 8k`)** | **`3,95 MB`** | **`272,1` / `538,0 KB`** | **`2,55 MB`** | **`370 ms` / `635 ms/tok` (`1,57 tok/s`)** | **`source_ids 4/4` e `target_ids 4/4` idênticos ao PC** |
+| [`esp32-s3-code-v6-len128_dynamic_int8`](firmware/esp32-s3-code-v6-len128_dynamic_int8/README.md) | `dgx_06` `L=128` W8A32 (`ByteLevel 8k`) | `4,06 MB` | `784,4` / `1274,2 KB` | `1,14 MB` | `970 ms` / `1705 ms/tok` (`0,59 tok/s`) | `source_ids 4/4` e `target_ids 4/4` idênticos ao PC |
 
 ### Achados de Engenharia Embarcada (`firmware/docs/`)
 - **Suporte W8A32 SIMD (`hybrid-fc-f32-i8-esp-nn.patch`):** `esp-tflite-micro v1.4.4` stock não suporta `FULLY_CONNECTED` híbrido (`F32 × I8 → F32`). O patch versionado em [`firmware/components/patches/tflite-lib/`](firmware/components/patches/tflite-lib/) executa os produtos internos com `esp_nn_dot_s8_unaligned_esp32s3` (PIE 128-bit), mantendo o W8A32 dentro de `+3%` da latência do Full INT8 no `dgx_02` e rodando o `dgx_06` (`d=128`, `V=8192`) com paridade 4/4 na placa.

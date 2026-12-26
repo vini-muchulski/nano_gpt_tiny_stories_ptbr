@@ -93,3 +93,52 @@ target_ids match (/translate_ids vs PC): True
 PC  PT: Primejou de chover, então correram de volta para dentro de casa.
 ESP PT: Primejou de chover, então correram de volta para dentro de casa.
 vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/firmware/esp32-s3-code-v6-len64_dynamic_int8$ 
+
+
+
+
+{"success":true,"model_initialized":true,"seq_len":64,"d_model":128,"vocab_size_en":8192,"vocab_size_pt":8192,"mask_value":-20.00,"quant_mode":"dynamic_int8","encoder_model_bytes":1391320,"decoder_model_bytes":2746328,"encoder_arena_used":278648,"encoder_arena_capacity":524288,"decoder_arena_used":550872,"decoder_arena_capacity":786432,"dual_core":true,"heap_free":2895791,"psram_free":2671028}vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbESP32_IP=192.168.10.12 python3 python/teste_inferencia.py \2.168.10.12 python3 python/teste_inferencia.py \
+  "Once there was a cat who was very sleepy. She wanted to go and see the stadium, but she was too sleepy to walk. So she decided to crawl instead."
+=== /status ===
+{
+  "success": true,
+  "model_initialized": true,
+  "seq_len": 64,
+  "d_model": 128,
+  "vocab_size_en": 8192,
+  "vocab_size_pt": 8192,
+  "mask_value": -20.0,
+  "quant_mode": "dynamic_int8",
+  "encoder_model_bytes": 1391320,
+  "decoder_model_bytes": 2746328,
+  "encoder_arena_used": 278648,
+  "encoder_arena_capacity": 524288,
+  "decoder_arena_used": 550872,
+  "decoder_arena_capacity": 786432,
+  "dual_core": true,
+  "heap_free": 2895547,
+  "psram_free": 2671028
+}
+
+---
+EN: Once there was a cat who was very sleepy. She wanted to go and see the stadium, but she was too sleepy to walk. So she decided to crawl instead.
+PT: Havia uma vez uma gata que estava muito sonolenta. Ela queria ir ver o estádio, mas estava muito cansada para caminhar. Então, ela decidiu rastejar em vez disso.
+tokens=39->38 eos=True enc=371.90ms dec=24753.26ms (634.70ms/tok) total=25135.32ms enc_hash=6b0b29d5
+vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/firmware/esp32-s3-code-v6-len64_dynamic_int8$ 
+
+=== Inicializando TinyStories EN-PT dgx_06 Dynamic INT8 ===
+BpeTokenizer ByteLevel carregado: vocab=8192 merges=7932
+Encoder pronto | modelo=1391320 B | arena=278648/524288 B
+Decoder pronto | modelo=2746328 B | arena=550872/786432 B
+=== Inicializacao concluida ===
+Free heap (geral): 2912351 bytes
+Free PSRAM: 2671028 bytes
+Free INTERNAL: 241323 bytes
+Largest PSRAM block: 2621440 bytes
+=== Servidor HTTP iniciado ===
+I (6708) main_task: Returned from app_main()
+I (9108) wifi:<ba-add>idx:1 (ifx:0, 74:6f:88:ef:1f:27), tid:0, ssn:0, winSize:64
+EN: Once there was a cat who was very sleepy. She wanted to go and see the stadium, but she was too sleepy to walk. So she decided to crawl instead.
+PT: Havia uma vez uma gata que estava muito sonolenta. Ela queria ir ver o estádio, mas estava muito cansada para caminhar. Então, ela decidiu rastejar em vez disso.
+Translate OK | src=39 | gen=38 | enc=371.9ms | dec=24753.3ms | total=25135.3ms | psram=2671028
+

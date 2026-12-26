@@ -87,3 +87,4 @@ See [TFLite Micro Debugging Playbook](TFLM_DEBUG_PLAYBOOK.md) for the full diagn
 | `esp32-s3-code-v2` | `dgx_02` `len64_w8a8_safe` (W8A8) | `67.8` / `137.7 KB` | `6.01 MB` | `177 ms` / `325 ms/tok` | `source_ids 4/4`; `op=0..3` exact; `op=4` `±1 LSB` double vs. single rounding |
 | `esp32-s3-code-v2-dynamic_int8` | `dgx_02` `len64_dynamic_int8` (W8A32) | `204.6` / `340.5 KB` | `5.79 MB` | `181 ms` / `335 ms/tok` | `source_ids 4/4`; `target_ids 1/4` (symmetric vs. asymmetric dynamic quant) |
 | `esp32-s3-code-v6-len64_dynamic_int8` | `dgx_06` `len64_dynamic_int8` (W8A32, ByteLevel 8k) | `272.1` / `538.0 KB` | `2.55 MB` | `370 ms` / `635 ms/tok` | `source_ids 4/4`; **`target_ids 4/4` exact** |
+| `esp32-s3-code-v6-len128_dynamic_int8` | `dgx_06` `len128_dynamic_int8` (W8A32, ByteLevel 8k) | `784.4` / `1274.2 KB` | `1.14 MB` | `970 ms` / `1705 ms/tok` | `source_ids 4/4`; **`target_ids 4/4` exact** |
