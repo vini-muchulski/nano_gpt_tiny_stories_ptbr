@@ -81,3 +81,17 @@ Use this checklist whenever reusing `firmware/components/` in another project:
 - **Static tensor shapes:** LiteRT dynamically resizes misdeclared batch dims (e.g., `SPACE_TO_BATCH_ND → DEPTHWISE_CONV_2D → BATCH_TO_SPACE_ND`); TFLM requires exact static shapes in the FlatBuffer.
 - **Uninitialized `SPACE_TO_BATCH_ND` INT8 padding:** Filled padding with `0xAA` (`-86`) in TFLM `v1.3.8`; fixed upstream in `esp-tflite-micro` `v1.4.3+`.
 - **`CONCATENATION` input limit:** Stock TFLM caps `kMaxInputNum = 10` (`concatenation.cc`); patch only if a model concatenates > 10 tensors.
+
+### H. Input Tensor Reuse Across Autoregressive `Invoke()` Calls (`GreedyMemoryPlanner`)
+- **When it happens:** Persistent `MicroInterpreter` invoked repeatedly in a loop (e.g., Transformer decoder steps `0..62`) where inputs are only read by early operators (`op=0..2`) and reused across steps without being refilled.
+- **Signature symptoms:** `step = 0` succeeds with valid output, then `step = 1` fails with `Node GATHER (number 2) failed to invoke with status 1` (out-of-range token index) or produces corrupted outputs because `GreedyMemoryPlanner` reclaimed the input tensor slots in the arena for later intermediate activations (`op=3..140`).
+- **Fix:** Keep persistent copies of all decoder inputs outside the decoder arena (`decoder_ids`, `cross_attn_bias`, `encoder_outputs` in the separate encoder arena) and `memcpy` all inputs before **every** `Invoke()`.
+
+### I. INT8 Requantization Rounding (`Double-Rounding` TFLM/`esp-nn` vs. `Single-Rounding` LiteRT x86_64)
+- **When it happens:** Full INT8 (`w8a8`) Transformer models audited with `OPTRACE` against PC LiteRT (`OpResolverType.BUILTIN_REF` on x86_64).
+- **Signature symptoms:**
+  - Input tokenization matches 100% (`source_ids` identical) and early non-FC ops (`op=0..3`: `QUANTIZE`, `GATHER`, `MUL`, `ADD`) are bit-exact.
+  - First divergence appears on the first per-channel `FULLY_CONNECTED` (`op=4`, `T47` in `dgx_02/enc_w8a8.tflite`): ESP32-S3 (`esp-nn`) produces `hash=62247194, sum=11549` vs. PC LiteRT `hash=4d3457df, sum=11550` — `23/4096` elements differ by exactly `±1 LSB` (`max_abs = 1`).
+  - Downstream attention `Softmax`, INT8 `LayerNorm` (`MEAN`/`RSQRT`), and greedy autoregressive `argmax` amplify `±1 LSB` (~`0.15` real scale in INT8) and flip close top-1/top-2 candidates, diverging subsequent generated words.
+- **Root cause (verified mathematically, not a bug):** TFLM and `esp-nn` (`esp_nn_fully_connected_per_ch_s8_batch_esp32s3` / `fc_requant`) implement **double-rounding** (`SaturatingRoundingDoublingHighMul` + `RoundingDivideByPOT`, exact hash `62247194`), whereas x86_64 LiteRT `BUILTIN_REF` uses **single-rounding** / `round(acc * scale)` (exact hash `4d3457df`). Both conform to the TFLite INT8 spec.
+- **Mitigation:** For word-level fidelity without INT8 `±1 LSB` sensitivity, use `dynamic_int8` (W8A32, FP32 activations) instead of static `w8a8`.

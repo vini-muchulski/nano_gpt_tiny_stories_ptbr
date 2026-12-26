@@ -42,6 +42,7 @@ constexpr int32_t kPadId = 0;
 constexpr int32_t kStartId = 2;
 constexpr int32_t kEndId = 3;
 constexpr float kMaskValue = -20.0f;
+constexpr float kDefaultRepetitionPenalty = 1.2f;
 
 constexpr size_t kEncoderArenaSize = 256 * 1024;
 constexpr size_t kDecoderArenaSize = 384 * 1024;
@@ -542,9 +543,48 @@ static int32_t argmax_f32(const float *data, int count)
   return best_idx;
 }
 
+static void apply_repetition_penalty(float *logits, const int32_t *generated,
+                                     size_t gen_count, float penalty)
+{
+  if (penalty <= 1.0f || gen_count == 0)
+  {
+    return;
+  }
+  for (size_t i = 0; i < gen_count; ++i)
+  {
+    const int32_t id = generated[i];
+    if (id <= kEndId || id >= kVocabSize)
+    {
+      continue;
+    }
+    bool seen = false;
+    for (size_t j = 0; j < i; ++j)
+    {
+      if (generated[j] == id)
+      {
+        seen = true;
+        break;
+      }
+    }
+    if (seen)
+    {
+      continue;
+    }
+    if (logits[id] > 0.0f)
+    {
+      logits[id] /= penalty;
+    }
+    else
+    {
+      logits[id] *= penalty;
+    }
+  }
+}
+
 static void run_translation_from_ids(const int32_t *source_ids,
                                      size_t num_source_tokens,
                                      int max_new_tokens,
+                                     float repetition_penalty,
                                      TranslationResult &result)
 {
   const int64_t t_enc0 = esp_timer_get_time();
@@ -606,7 +646,9 @@ static void run_translation_from_ids(const int32_t *source_ids,
       return;
     }
 
-    const int32_t next_id = argmax_f32(app_ctx.dec_tensors.logits->data.f, kVocabSize);
+    float *logits = app_ctx.dec_tensors.logits->data.f;
+    apply_repetition_penalty(logits, result.target_ids + 1, gen_count, repetition_penalty);
+    const int32_t next_id = argmax_f32(logits, kVocabSize);
     decoder_us += esp_timer_get_time() - t_step0;
 
     if (next_id == kEndId)
@@ -639,7 +681,8 @@ static void run_translation_from_ids(const int32_t *source_ids,
   result.success = true;
 }
 
-static void run_translate_text(const char *text, int max_new_tokens, TranslationResult &result)
+static void run_translate_text(const char *text, int max_new_tokens,
+                               float repetition_penalty, TranslationResult &result)
 {
   result = TranslationResult{};
   if (!app_ctx.initialized)
@@ -657,14 +700,15 @@ static void run_translate_text(const char *text, int max_new_tokens, Translation
   const size_t src_count = app_ctx.tokenizer_en.encode(text, src_ids, kSeqLen);
   result.tokenize_us = esp_timer_get_time() - t_tok0;
 
-  run_translation_from_ids(src_ids, src_count, max_new_tokens, result);
+  run_translation_from_ids(src_ids, src_count, max_new_tokens, repetition_penalty, result);
   result.total_us = esp_timer_get_time() - t_total0;
   result.internal_after = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   result.psram_after = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
 }
 
 static void run_translate_ids(const int32_t *src_ids, size_t src_count,
-                              int max_new_tokens, TranslationResult &result)
+                              int max_new_tokens, float repetition_penalty,
+                              TranslationResult &result)
 {
   result = TranslationResult{};
   if (!app_ctx.initialized)
@@ -674,7 +718,7 @@ static void run_translate_ids(const int32_t *src_ids, size_t src_count,
   }
 
   const int64_t t_total0 = esp_timer_get_time();
-  run_translation_from_ids(src_ids, src_count, max_new_tokens, result);
+  run_translation_from_ids(src_ids, src_count, max_new_tokens, repetition_penalty, result);
   result.total_us = esp_timer_get_time() - t_total0;
   result.internal_after = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   result.psram_after = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
@@ -915,7 +959,14 @@ static esp_err_t translate_handler(httpd_req_t *req)
     max_new_tokens = j_max->valueint;
   }
 
-  run_translate_text(j_text->valuestring, max_new_tokens, g_result);
+  float repetition_penalty = kDefaultRepetitionPenalty;
+  const cJSON *j_rep = cJSON_GetObjectItemCaseSensitive(root, "repetition_penalty");
+  if (cJSON_IsNumber(j_rep) && j_rep->valuedouble >= 1.0 && j_rep->valuedouble <= 10.0)
+  {
+    repetition_penalty = static_cast<float>(j_rep->valuedouble);
+  }
+
+  run_translate_text(j_text->valuestring, max_new_tokens, repetition_penalty, g_result);
   cJSON_Delete(root);
 
   printf("Translate %s | src=%u | gen=%u | enc=%.1fms | dec=%.1fms | total=%.1fms | psram=%u\n",
@@ -985,8 +1036,15 @@ static esp_err_t translate_ids_handler(httpd_req_t *req)
     max_new_tokens = j_max->valueint;
   }
 
+  float repetition_penalty = kDefaultRepetitionPenalty;
+  const cJSON *j_rep = cJSON_GetObjectItemCaseSensitive(root, "repetition_penalty");
+  if (cJSON_IsNumber(j_rep) && j_rep->valuedouble >= 1.0 && j_rep->valuedouble <= 10.0)
+  {
+    repetition_penalty = static_cast<float>(j_rep->valuedouble);
+  }
+
   cJSON_Delete(root);
-  run_translate_ids(src_ids, static_cast<size_t>(raw_len), max_new_tokens, g_result);
+  run_translate_ids(src_ids, static_cast<size_t>(raw_len), max_new_tokens, repetition_penalty, g_result);
 
   printf("TranslateIDs %s | src=%u | gen=%u | enc=%.1fms | dec=%.1fms | total=%.1fms\n",
          g_result.success ? "OK" : "ERRO",
