@@ -1,0 +1,58 @@
+=== Servidor HTTP iniciado ===
+I (5778) main_task: Returned from app_main()
+I (14218) wifi:<ba-add>idx:1 (ifx:0, 74:6f:88:ef:1f:27), tid:0, ssn:0, winSize:64
+EN: Once upon a time there was a little cat who loved to play in the park.
+PT: Era uma vez um pequeno gato que adorava brincar no parque .
+Translate OK | src=19 | gen=12 | enc=181.3ms | dec=4368.4ms | total=4553.4ms | psram=6075812
+EN: The boy opened the door and saw a big red ball waiting for him.
+PT: O menino abriu a porta abriu a porta e viu uma bola grande e grande para ele .
+Translate OK | src=17 | gen=18 | enc=181.5ms | dec=6361.7ms | total=6548.0ms | psram=6075812
+EN: Lily smiled and thanked her mom for the cake.
+PT: Lívia sorriu e agradeceu à sua mãe para o bolo .
+Translate OK | src=12 | gen=11 | enc=180.4ms | dec=4016.3ms | total=4200.2ms | psram=6075812
+EN: It started to rain, so they ran back inside the house.
+PT: Começou a chover , de volta para dentro de chuva , eles correram de casa dentro de casa .
+Translate OK | src=15 | gen=19 | enc=181.6ms | dec=6682.5ms | total=6869.1ms | psram=6075812
+
+
+vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/firmware/esp32-s3-code-v2-dynamic_int8$ ESP32_IP=192.168.10.12 python3 python/teste_inferencia.py
+=== /status ===
+{
+  "success": true,
+  "model_initialized": true,
+  "seq_len": 64,
+  "d_model": 64,
+  "vocab_size_en": 4096,
+  "vocab_size_pt": 4096,
+  "mask_value": -20.0,
+  "quant_mode": "dynamic_int8",
+  "encoder_model_bytes": 375512,
+  "decoder_model_bytes": 771016,
+  "encoder_arena_used": 209528,
+  "encoder_arena_capacity": 393216,
+  "decoder_arena_used": 348632,
+  "decoder_arena_capacity": 524288,
+  "dual_core": true,
+  "heap_free": 6301351,
+  "psram_free": 6075812
+}
+
+---
+EN: Once upon a time there was a little cat who loved to play in the park.
+PT: Era uma vez um pequeno gato que adorava brincar no parque .
+tokens=19->12 eos=True enc=181.33ms dec=4368.40ms (336.03ms/tok) total=4553.37ms enc_hash=40054ab1
+
+---
+EN: The boy opened the door and saw a big red ball waiting for him.
+PT: O menino abriu a porta abriu a porta e viu uma bola grande e grande para ele .
+tokens=17->18 eos=True enc=181.52ms dec=6361.74ms (334.83ms/tok) total=6548.02ms enc_hash=0ef0fc50
+
+---
+EN: Lily smiled and thanked her mom for the cake.
+PT: Lívia sorriu e agradeceu à sua mãe para o bolo .
+tokens=12->11 eos=True enc=180.41ms dec=4016.27ms (334.69ms/tok) total=4200.20ms enc_hash=61edd7de
+
+---
+EN: It started to rain, so they ran back inside the house.
+PT: Começou a chover , de volta para dentro de chuva , eles correram de casa dentro de casa .
+vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/firmware/esp32-s3-code-v2-dynamic_int8$ 
