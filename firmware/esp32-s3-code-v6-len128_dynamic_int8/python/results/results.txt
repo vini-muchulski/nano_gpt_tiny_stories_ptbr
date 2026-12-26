@@ -1,0 +1,124 @@
+nferencia.py
+=== /status ===
+{
+  "success": true,
+  "model_initialized": true,
+  "seq_len": 128,
+  "d_model": 128,
+  "vocab_size_en": 8192,
+  "vocab_size_pt": 8192,
+  "mask_value": -20.0,
+  "quant_mode": "dynamic_int8",
+  "encoder_model_bytes": 1424088,
+  "decoder_model_bytes": 2828248,
+  "encoder_arena_used": 803192,
+  "encoder_arena_capacity": 1048576,
+  "decoder_arena_used": 1304792,
+  "decoder_arena_capacity": 1572864,
+  "dual_core": true,
+  "heap_free": 1407403,
+  "psram_free": 1196468
+}
+
+---
+EN: Once upon a time there was a little cat who loved to play in the park.
+PT: Era uma vez um pequeno gato que adorava brincar no parque.
+tokens=19->12 eos=True enc=975.23ms dec=22242.10ms (1710.93ms/tok) total=23224.77ms enc_hash=31407bb9
+
+---
+EN: The boy opened the door and saw a big red ball waiting for him.
+PT: O menino abriu a porta e viu uma grande bola vermelha esperando por ele.
+tokens=17->15 eos=True enc=975.16ms dec=27347.46ms (1709.22ms/tok) total=28330.14ms enc_hash=27b0073d
+
+---
+EN: Lily smiled and thanked her mom for the cake.
+PT: Lívia sorriu e agradeceu à sua mãe pelo bolo.
+tokens=12->10 eos=True enc=962.96ms dec=18717.33ms (1701.58ms/tok) total=19686.76ms enc_hash=bc4135e8
+
+---
+EN: It started to rain, so they ran back inside the house.
+PT: Primejou de chover, então correram de volta para dentro de casa.
+tokens=15->16 eos=True enc=962.95ms dec=28930.23ms (1701.78ms/tok) total=29900.88ms enc_hash=00b59a8b
+vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/firmware/esp32-s3-code-v6-len128_dynamic_int8$ ESP32_IP=192.168.10.12 uv run --with numpy --with ai-edge-litert --with "tokenizers<1.0.0" python/check_parity.py
+
+============================================================
+EN: Once upon a time there was a little cat who loved to play in the park.
+source_ids match (/translate vs PC): True
+enc_output_fnv1a match (/translate_ids vs PC): False (PC=ace4313f ESP=31407bb9)
+target_ids match (/translate_ids vs PC): True
+PC  PT: Era uma vez um pequeno gato que adorava brincar no parque.
+ESP PT: Era uma vez um pequeno gato que adorava brincar no parque.
+
+============================================================
+EN: The boy opened the door and saw a big red ball waiting for him.
+source_ids match (/translate vs PC): True
+enc_output_fnv1a match (/translate_ids vs PC): False (PC=8e3907b2 ESP=27b0073d)
+target_ids match (/translate_ids vs PC): True
+PC  PT: O menino abriu a porta e viu uma grande bola vermelha esperando por ele.
+ESP PT: O menino abriu a porta e viu uma grande bola vermelha esperando por ele.
+
+============================================================
+EN: Lily smiled and thanked her mom for the yummy cake.
+source_ids match (/translate vs PC): True
+enc_output_fnv1a match (/translate_ids vs PC): False (PC=a82532d0 ESP=c94f6e6c)
+target_ids match (/translate_ids vs PC): True
+PC  PT: Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo.
+ESP PT: Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo.
+
+============================================================
+EN: It started to rain, so they ran back inside the house.
+source_ids match (/translate vs PC): True
+enc_output_fnv1a match (/translate_ids vs PC): False (PC=b53d0b2a ESP=00b59a8b)
+target_ids match (/translate_ids vs PC): True
+PC  PT: Primejou de chover, então correram de volta para dentro de casa.
+ESP PT: Primejou de chover, então correram de volta para dentro de casa.
+vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/firmware/esp32-s3-code-v6-len128_dynamic_int8$ 
+
+
+
+
+=== Inicializando TinyStories EN-PT dgx_06 len128 Dynamic INT8 ===
+BpeTokenizer ByteLevel carregado: vocab=8192 merges=7932
+Encoder pronto | modelo=1424088 B | arena=803192/1048576 B
+Decoder pronto | modelo=2828248 B | arena=1304792/1572864 B
+=== Inicializacao concluida ===
+Free heap (geral): 1423927 bytes
+Free PSRAM: 1196468 bytes
+Free INTERNAL: 227459 bytes
+Largest PSRAM block: 1179648 bytes
+=== Servidor HTTP iniciado ===
+I (6778) main_task: Returned from app_main()
+I (36658) wifi:<ba-add>idx:1 (ifx:0, 74:6f:88:ef:1f:27), tid:0, ssn:0, winSize:64
+EN: Once upon a time there was a little cat who loved to play in the park.
+PT: Era uma vez um pequeno gato que adorava brincar no parque.
+Translate OK | src=19 | gen=12 | enc=975.2ms | dec=22242.1ms | total=23224.8ms | psram=1196468
+EN: The boy opened the door and saw a big red ball waiting for him.
+PT: O menino abriu a porta e viu uma grande bola vermelha esperando por ele.
+Translate OK | src=17 | gen=15 | enc=975.2ms | dec=27347.5ms | total=28330.1ms | psram=1196468
+EN: Lily smiled and thanked her mom for the cake.
+PT: Lívia sorriu e agradeceu à sua mãe pelo bolo.
+Translate OK | src=12 | gen=10 | enc=963.0ms | dec=18717.3ms | total=19686.8ms | psram=1196468
+EN: It started to rain, so they ran back inside the house.
+PT: Primejou de chover, então correram de volta para dentro de casa.
+Translate OK | src=15 | gen=16 | enc=963.0ms | dec=28930.2ms | total=29900.9ms | psram=1196468
+EN: Once upon a time there was a little cat who loved to play in the park.
+PT: Era uma vez um pequeno gato que adorava brincar no parque.
+Translate OK | src=19 | gen=12 | enc=974.9ms | dec=22240.5ms | total=23222.3ms | psram=1196468
+PT: Era uma vez um pequeno gato que adorava brincar no parque.
+TranslateIDs OK | src=19 | gen=12 | enc=974.8ms | dec=22235.5ms | total=23217.1ms
+EN: The boy opened the door and saw a big red ball waiting for him.
+PT: O menino abriu a porta e viu uma grande bola vermelha esperando por ele.
+Translate OK | src=17 | gen=15 | enc=962.2ms | dec=27228.7ms | total=28198.5ms | psram=1196468
+PT: O menino abriu a porta e viu uma grande bola vermelha esperando por ele.
+TranslateIDs OK | src=17 | gen=15 | enc=964.1ms | dec=27228.1ms | total=28199.5ms
+EN: Lily smiled and thanked her mom for the yummy cake.
+PT: Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo.
+Translate OK | src=13 | gen=11 | enc=971.5ms | dec=20535.1ms | total=21513.3ms | psram=1196468
+PT: Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo.
+TranslateIDs OK | src=13 | gen=11 | enc=962.9ms | dec=20421.5ms | total=21390.9ms
+EN: It started to rain, so they ran back inside the house.
+PT: Primejou de chover, então correram de volta para dentro de casa.
+Translate OK | src=15 | gen=16 | enc=974.5ms | dec=29044.5ms | total=30026.6ms | psram=1196468
+PT: Primejou de chover, então correram de volta para dentro de casa.
+TranslateIDs OK | src=15 | gen=16 | enc=963.8ms | dec=28943.7ms | total=29915.0ms
+
