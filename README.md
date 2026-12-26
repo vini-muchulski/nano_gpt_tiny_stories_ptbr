@@ -55,6 +55,12 @@ nano_gpt_tiny_stories_ptbr/
 │           ├── export_tflite.ipynb
 │           ├── evaluate_tflite.ipynb
 │           └── artifacts_tflite/
+├── firmware/                                                     # Firmware ESP32-S3 N16R8 (ESP-IDF / PlatformIO / TFLM v1.4.4 / ESP-NN)
+│   ├── components/                                               # Submódulos (tflite-lib, esp-nn, esp_littlefs) + patches versionados
+│   ├── docs/                                                     # Playbook de debug TFLM, proveniência e guias de deploy
+│   ├── esp32-s3-code-v2/                                         # dgx_02 len64_w8a8_safe (Full INT8, 1,14 MB, ~3,1 tok/s)
+│   ├── esp32-s3-code-v2-dynamic_int8/                            # dgx_02 len64_dynamic_int8 (W8A32 + SIMD FC, 1,09 MB, ~3,0 tok/s)
+│   └── esp32-s3-code-v6-len64_dynamic_int8/                      # dgx_06 len64_dynamic_int8 (W8A32 + ByteLevel 8k, 3,95 MB, 4/4 paridade)
 ├── archive/                                                      # Códigos e estudos anteriores preservados
 ├── README.md
 └── AGENTS.md
@@ -128,3 +134,21 @@ Pipeline autocontida em [`export/dgx_tensorflow_exp_mini_model/dgx_06_translate_
 ### Achados do `dgx_06` Exportado (Escolha para ESP32-S3 LittleFS)
 - **Melhor qualidade embarcada (`dgx_06 / len64_dynamic_int8`):** `1,36 MB (Enc) + 2,68 MB (Dec)` = **`3,95 MB` Flash**, arena est. **`~192 KB`**, **12 opcodes TFLM limpos**, **`BLEU 72.96` / `chrF 82.16` / `Acc 86.47%`** (praticamente zero perda frente ao FP32; `+21,9 BLEU` sobre o `dgx_02` W8A8). Para frases mais longas em PSRAM 8 MB, `len128_dynamic_int8` entrega `BLEU 73.77` em `4,06 MB`.
 - **Por que `w8a8` (Full INT8 estático) degradou no `dgx_06` (`BLEU 73 → 20.7`):** em modelos mais capazes (`d_model=128`, `loss 0.38`, `8.192` classes), outliers de ativação nas residuais/`LayerNorm` estouram a resolução do quantizador INT8 *per-tensor*. Para Full INT8 puro (ESP-NN SIMD) e mínima Flash (`1,13 MB`), o **`dgx_02 / len64_w8a8_safe`** (`BLEU 51.06`) segue como melhor opção; para recuperar `w8a8` no `dgx_06`, o caminho seria **SmoothQuant** ou quantização seletiva (mantendo `LayerNorm`/`Softmax` em FP32).
+
+---
+
+## Firmware ESP32-S3 (Inferência Embarcada Validada em Hardware)
+
+Três aplicações ESP-IDF/PlatformIO em [`firmware/`](firmware/) validadas em **ESP32-S3 DevKitC-1 N16R8** (16 MB Flash QIO, 8 MB PSRAM OPI, TFLM `v1.4.4`, `esp-nn`, LittleFS, tokenizador BPE on-device em C++ e API HTTP `GET /status`, `POST /translate`, `POST /translate_ids`, com streaming serial token a token):
+
+| Firmware | Modelo / Quant | Modelos (Flash) | Arena usada (Enc / Dec) | PSRAM livre | Latência (Enc / Dec) | Paridade vs. PC `BUILTIN_REF` |
+| :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| [`esp32-s3-code-v2`](firmware/esp32-s3-code-v2/README.md) | `dgx_02` W8A8 (`vocab 4k` sep.) | `1,14 MB` | `67,8` / `137,7 KB` | `6,01 MB` | `177 ms` / `325 ms/tok` (`3,1 tok/s`) | `source_ids 4/4`; `op=0..3` exato; `op=4` `±1 LSB` double vs. single rounding |
+| [`esp32-s3-code-v2-dynamic_int8`](firmware/esp32-s3-code-v2-dynamic_int8/README.md) | `dgx_02` W8A32 (`vocab 4k` sep.) | `1,09 MB` | `204,6` / `340,5 KB` | `5,79 MB` | `181 ms` / `335 ms/tok` (`3,0 tok/s`) | `source_ids 4/4`; `target_ids 1/4` (quantização dinâmica simétrica vs. assimétrica) |
+| **[`esp32-s3-code-v6-len64_dynamic_int8`](firmware/esp32-s3-code-v6-len64_dynamic_int8/README.md) 🏆** | **`dgx_06` W8A32 (`ByteLevel 8k`)** | **`3,95 MB`** | **`272,1` / `538,0 KB`** | **`2,55 MB`** | **`370 ms` / `635 ms/tok` (`1,57 tok/s`)** | **`source_ids 4/4` e `target_ids 4/4` idênticos ao PC** |
+
+### Achados de Engenharia Embarcada (`firmware/docs/`)
+- **Suporte W8A32 SIMD (`hybrid-fc-f32-i8-esp-nn.patch`):** `esp-tflite-micro v1.4.4` stock não suporta `FULLY_CONNECTED` híbrido (`F32 × I8 → F32`). O patch versionado em [`firmware/components/patches/tflite-lib/`](firmware/components/patches/tflite-lib/) executa os produtos internos com `esp_nn_dot_s8_unaligned_esp32s3` (PIE 128-bit), mantendo o W8A32 dentro de `+3%` da latência do Full INT8 no `dgx_02` e rodando o `dgx_06` (`d=128`, `V=8192`) com paridade 4/4 na placa.
+- **Reuso de arena no Decoder (`GreedyMemoryPlanner`):** todos os 4 inputs do Decoder são mantidos fora da arena e recopiados com `memcpy` antes de cada `Invoke()` autoregressivo (evita falha em `GATHER` no `step=1`).
+- **Tokenizador `ByteLevel` BPE 8k on-device:** [`bpe_tokenizer.cpp`](firmware/esp32-s3-code-v6-len64_dynamic_int8/src/bpe_tokenizer.cpp) carrega `tokenizer.json` único uma única vez em PSRAM (via `cJSON_InitHooks`), converte o alfabeto GPT-2 para bytes crus no carregamento e executa pre-tokenização regex GPT-2 + BPE merges com `100%` de paridade frente ao `tokenizers<1.0.0`.
+- Detalhes completos em [`firmware/docs/PROVENANCE.md`](firmware/docs/PROVENANCE.md) e [`firmware/docs/TFLM_DEBUG_PLAYBOOK.md`](firmware/docs/TFLM_DEBUG_PLAYBOOK.md).

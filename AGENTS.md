@@ -15,6 +15,7 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
 - `tensorflow_exp/colab/`: scripts CLI prontos para **Google Colab** (`train.py`, `utils.py`, `model.py` + `TRAIN_COLAB.md`), com auto-detecção de GPU/RAM (T4/L4/A100/H100), progresso/ETA em tempo real e retomada automática via Google Drive.
   - **Atenção:** o agente **não tem acesso direto** ao servidor DGX. Fluxo: editar localmente → usuário dá push no GitHub Desktop e `git fetch origin && git reset --hard origin/main` (ou `git pull`) no DGX → após treino, usuário baixa `.zip` do DGX e atualiza `tensorflow_exp/dgx/`.
 - `export/`: pipelines **100% autocontidas** de exportação e quantização para embarque (ESP32-S3). Não deve buscar código/pesos/tokenizers fora da própria pasta de exportação (apenas o dataset compartilhado em `dataset/raw/`). Separar sempre em `export_tflite.ipynb` (conversão + manifesto) e `evaluate_tflite.ipynb` (auditoria, benchmarks e traduções).
+- `firmware/`: aplicações ESP32-S3 N16R8 (ESP-IDF 5.5 via PlatformIO), submódulos compartilhados em `firmware/components/` (`tflite-lib` `v1.4.4`, `esp-nn`, `esp_littlefs` `v1.23.4` + patches versionados aplicados via `apply_patches.sh`) e documentação em `firmware/docs/`.
 - `pytorch_exp/`: reservado para futuros experimentos em PyTorch (nanoGPT / modelos modernos). **Não criar arquivos ali sem solicitação explícita.**
 - `archive/`: tentativas e notebooks antigos preservados apenas como referência histórica; nunca importar em experimentos ativos.
 
@@ -64,8 +65,12 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
    - Resultado (`results.json`): `best_step=200.000`, `Val 0.4323`, **`Test Loss 0.4059`**, **`Test PPL 1.5007`**, **`Test Acc 89.52%`** (apenas `-0,37 pp` da H100 vendo metade dos tokens, e sem repetição no greedy em `"Mrs. Miller"`).
 11. **`tensorflow_exp/colab/colab_06_translate_tinystories_2M_expanded_model/` & `dataset/script_download_dataset_tiny_stories_ptbr.py` — PRONTO PARA USO**
    - Pipeline 100% CLI (`train.py` + `utils.py` + `model.py`) + guia `tensorflow_exp/colab/TRAIN_COLAB.md`: auto-detecção GPU/RAM (`BF16` em L4/A100/H100; `FP32` na T4 porque `-1e9` dá `NaN` em `fp16`), proteção de `sys.path` contra shadowing da pasta local `tokenizers/`, progresso/ETA limpo e retomada automática via Google Drive.
-12. **Próximos passos:**
-   - **Firmware ESP32-S3 (LittleFS):** ESP-IDF + `esp-tflite-micro` + LittleFS testando **`dgx_06 / len64_dynamic_int8`** (`3,95 MB`, 12 ops) e **`dgx_02 / len64_w8a8_safe`** (`1,13 MB`, 13 ops) + tokenizador `ByteLevel` BPE em C + `repetition_penalty` leve no loop autoregressivo.
+12. **`firmware/` (ESP32-S3 N16R8 — ESP-IDF 5.5 / TFLM `v1.4.4` / `esp-nn` / LittleFS) — VALIDADO EM HARDWARE:**
+   - **`firmware/esp32-s3-code-v2/` (`dgx_02` W8A8):** `1,14 MB` modelos, arenas `67,8 / 137,7 KB`, `6,01 MB` PSRAM livre, `enc ~177 ms`, `dec ~325 ms/tok` (`3,1 tok/s`), `BpeEncoder` 4/4 exato; `OPTRACE` comprovou `op=0..3` bit-exact e `±1 LSB` em `op=4` por double-rounding (`esp-nn`) vs. single-rounding (LiteRT x86_64).
+   - **`firmware/esp32-s3-code-v2-dynamic_int8/` (`dgx_02` W8A32):** `1,09 MB` modelos, arenas `204,6 / 340,5 KB`, `5,79 MB` PSRAM livre, `enc ~181 ms`, `dec ~335 ms/tok` (`3,0 tok/s`, `+3%` vs. W8A8) usando `hybrid-fc-f32-i8-esp-nn.patch` (`esp_nn_dot_s8_unaligned_esp32s3`); `source_ids` 4/4, `target_ids` 1/4 (quantização dinâmica simétrica vs. assimétrica do LiteRT).
+   - **`firmware/esp32-s3-code-v6-len64_dynamic_int8/` (`dgx_06` W8A32 — Campeão Embarcado 🏆):** `3,95 MB` modelos + `542 KB` `tokenizer.json` único (`BpeTokenizer` ByteLevel 8k lossless em C++), arenas `272,1 / 538,0 KB`, `2,55 MB` PSRAM livre (zero leak), `enc ~370 ms`, `dec ~635 ms/tok` (`1,57 tok/s`), **`source_ids 4/4 True` e `target_ids 4/4 True`** contra LiteRT `BUILTIN_REF`.
+13. **Próximos passos:**
+   - **Otimização de velocidade W8A32 (`fully_connected.cc`):** paralelizar `EvalHybridFloatInt8` em 2 cores (`esp_nn_dual_core_run`) + loop *weight-stationary* + quantização dinâmica assimétrica (`filter_row_sums` em `Prepare`) para acelerar `v6` (`635 ms/tok`) e alinhar `v2-dynamic_int8` ao LiteRT.
    - **Opcional (se precisar de Full INT8 rápido no `dgx_06`):** aplicar **SmoothQuant** ou quantização mista seletiva (`LayerNorm`/`Softmax` em FP32).
    - **Escala futura (PC/DGX, não embarcado):** `d_model=256, L=4, H=8, FFN=1024` + Weight Tying (`9,48M` params) + `AdamW` / Cosine Decay + `sacrebleu` (BLEU/chrF).
    - **`pytorch_exp/`:** iniciar experimentos de nanoGPT/PyTorch reutilizando `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json` quando o usuário solicitar.
@@ -108,6 +113,13 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
   - *`DecoderStep`:* `tf.gather(..., axis=0)` antes de `output_projection` reduz arena de `2.592 KB → 72 KB` (36×).
   - *`TiedEmbeddingOutput` & `int16`:* usar `_freeze_output_projection()` (extrai `embedding.T` + `bias` como `tf.constant`) e sempre dar `.astype(np.int32)` em arrays vindos de `encode_parallel_pairs` (que retorna `np.int16` no `dgx_03+`) antes de passar para `tf.function` / `Interpreter`.
   - *Outliers em `W8A8` per-tensor (`d_model >= 128`):* modelos mais capazes acumulam outliers de ativação nas residuais/`LayerNorm`, degradando `w8a8` estático (`dgx_06`: `BLEU 73 → 20.7`). Usar **`dynamic_int8` (W8A32)** para preservar 99,6% do FP32 (`BLEU 72.96`) ou aplicar SmoothQuant/QAT se precisar de Full INT8.
+- **Firmware ESP32-S3 (`esp-tflite-micro v1.4.4` / LittleFS / `esp-nn`):**
+  - *`LFS_NAME_MAX = 32`:* `mklittlefs` limita nomes em `data/` a ≤ 31 chars (usar nomes curtos: `enc_dyn8.tflite`, `dec_dyn8.tflite`, `tokenizer.json`).
+  - *`cJSON_Parse` em RAM interna:* com `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384`, redirecionar `cJSON_InitHooks` para PSRAM ao carregar `tokenizer*.json` (`~260–542 KB`), liberando a árvore JSON antes de carregar os `.tflite`.
+  - *`GreedyMemoryPlanner` no loop autoregressivo:* recopiar todos os inputs do Decoder (`decoder_ids`, `cross_attn_bias`, `encoder_outputs`, `step_idx`) antes de **cada** `Invoke()` — sem isso, `step=1` falha em `GATHER` (`status 1`).
+  - *`FULLY_CONNECTED` híbrido (`F32 × I8 → F32`):* stock TFLM `v1.4.4` rejeita `dynamic_int8`; requer `firmware/components/patches/tflite-lib/hybrid-fc-f32-i8-esp-nn.patch` (SIMD `esp_nn_dot_s8_unaligned_esp32s3` para `accum_depth % 16 == 0`).
+  - *`esp-nn` suporta apenas `INT8`:* não possui kernels `FP16`/`FP32` (ESP32-S3 só tem FPU escalar `FP32` e PIE 128-bit `INT8`/`INT16`).
+  - *Arredondamento W8A8 (`esp-nn` vs. LiteRT x86_64):* double-rounding vs. single-rounding gera diferença legal de `±1 LSB` no 1º `FULLY_CONNECTED` (`op=4`), que pode inverter `argmax` em modelos `w8a8`.
 - **Download do Hugging Face (`httpx2` + `brotli`):** passar `headers={"Accept-Encoding": "gzip, deflate"}` se der `TypeError: process() takes no keyword arguments`. Dataset público (sem `HF_TOKEN`).
 
 ---

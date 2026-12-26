@@ -33,7 +33,7 @@ Firmware ESP-IDF (via PlatformIO) que executa o Transformer `dgx_02` (`len64_w8a
 
 - `GET /`: resumo dos endpoints.
 - `GET /status`: estado de inicialização, arenas usadas, dual-core e heap/PSRAM livre.
-- `POST /translate`: recebe `{"text": "...", "max_new_tokens": 63}` e retorna tradução, IDs, hash FNV-1a do encoder e latências em microssegundos.
+- `POST /translate`: recebe `{"text": "...", "max_new_tokens": 63, "repetition_penalty": 1.2}` e retorna tradução, IDs, hash FNV-1a do encoder e latências em microssegundos.
 - `POST /translate_ids`: recebe `{"source_ids": [2, ..., 3], "max_new_tokens": 63}` para validação de paridade numérica sem tokenização.
 
 ## Execução

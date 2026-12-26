@@ -29,6 +29,7 @@ Generated directly against tag `v1.4.4` (`131773e`):
 | `disable-component-manager.patch` | `idf_component.yml` (deleted) | Prevents the ESP-IDF Component Manager from downloading a duplicate `espressif/esp-nn` into `managed_components/` |
 | `buffer-offset-support.patch` | `micro_allocator.h`, `micro_allocator.cc`, `micro_interpreter.h` | Adds `SetModelBuffer(model_buffer, model_bytes)` and bounds-checked `Buffer.offset()`/`Buffer.size()` resolution in `GetFlatbufferTensorBuffer()` for `.tflite` files exported by `ai_edge_quantizer` |
 | `conv-1x1-dilation-fastpath.patch` | `kernels/esp_nn/conv.cc` | Treats pointwise `1×1` `CONV_2D` kernels as undilated in `EvalQuantizedPerChannel()` so layers emitted with redundant `dilation > 1` (e.g., `segmentation_models_pytorch` `output_stride=16`) stay on the SIMD `esp-nn` fast-path (`Prepare()` already allocates scratch unconditionally) |
+| `hybrid-fc-f32-i8-esp-nn.patch` | `kernels/esp_nn/fully_connected.cc` | Adds backward-compatible hybrid `FULLY_CONNECTED` (`F32 × I8 per-channel/per-tensor zp=0 → F32`) for `dynamic_int8` (W8A32) models using per-row symmetric dynamic quantization + `esp_nn_dot_s8_unaligned_esp32s3` SIMD (when `accum_depth` is a multiple of 16 and `<= 512`) with scalar FPU fallback |
 
 *(Temporary `-DENABLE_OPTRACE` instrumentation was removed after verifying 74/74 operator parity.)*
 
@@ -76,3 +77,13 @@ cd <REPO_DIR>
 | Clean production build (`-DENABLE_OPTRACE` removed) | `0.519 s` (`1.93 FPS`, `2,295` imgs) | `709,552 B` | Full PlantSeg v2 test set: `FG-IoU = 0.4922`, `PR-AUC = 0.7348` |
 
 See [TFLite Micro Debugging Playbook](TFLM_DEBUG_PLAYBOOK.md) for the full diagnostic procedure and failure-mode checklist.
+
+---
+
+## 6. Validation Status — TinyStories EN→PT-BR Transformers (ESP32-S3 N16R8)
+
+| Firmware | Model / Quant | Enc / Dec Arena Used | PSRAM Free | Latency (Enc / Dec) | Parity vs. PC `BUILTIN_REF` (4 sentences) |
+| --- | --- | ---: | ---: | ---: | --- |
+| `esp32-s3-code-v2` | `dgx_02` `len64_w8a8_safe` (W8A8) | `67.8` / `137.7 KB` | `6.01 MB` | `177 ms` / `325 ms/tok` | `source_ids 4/4`; `op=0..3` exact; `op=4` `±1 LSB` double vs. single rounding |
+| `esp32-s3-code-v2-dynamic_int8` | `dgx_02` `len64_dynamic_int8` (W8A32) | `204.6` / `340.5 KB` | `5.79 MB` | `181 ms` / `335 ms/tok` | `source_ids 4/4`; `target_ids 1/4` (symmetric vs. asymmetric dynamic quant) |
+| `esp32-s3-code-v6-len64_dynamic_int8` | `dgx_06` `len64_dynamic_int8` (W8A32, ByteLevel 8k) | `272.1` / `538.0 KB` | `2.55 MB` | `370 ms` / `635 ms/tok` | `source_ids 4/4`; **`target_ids 4/4` exact** |

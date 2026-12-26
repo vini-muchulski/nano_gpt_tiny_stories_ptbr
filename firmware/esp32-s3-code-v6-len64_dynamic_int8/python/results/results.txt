@@ -56,3 +56,40 @@ EN: It started to rain, so they ran back inside the house.
 PT: Primejou de chover, então correram de volta para dentro de casa.
 tokens=15->16 eos=True enc=367.78ms dec=10728.30ms (631.08ms/tok) total=11101.65ms enc_hash=1372dbd5
 vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/firmware/esp32-s3-code-v6-len64_dynamic_int8$ 
+
+
+
+vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/firmware/esp32-s3-code-v6-len64_dynamic_int8$ ESP32_IP=192.168.10.12 uv run --with numpy --with ai-edge-litert --with "tokenizers<1.0.0" python/check_parity.py
+
+============================================================
+EN: Once upon a time there was a little cat who loved to play in the park.
+source_ids match (/translate vs PC): True
+enc_output_fnv1a match (/translate_ids vs PC): False (PC=0400400c ESP=3d10d749)
+target_ids match (/translate_ids vs PC): True
+PC  PT: Era uma vez um pequeno gato que adorava brincar no parque.
+ESP PT: Era uma vez um pequeno gato que adorava brincar no parque.
+
+============================================================
+EN: The boy opened the door and saw a big red ball waiting for him.
+source_ids match (/translate vs PC): True
+enc_output_fnv1a match (/translate_ids vs PC): False (PC=cc9f86cc ESP=983faffc)
+target_ids match (/translate_ids vs PC): True
+PC  PT: O menino abriu a porta e viu uma grande bola vermelha esperando por ele.
+ESP PT: O menino abriu a porta e viu uma grande bola vermelha esperando por ele.
+
+============================================================
+EN: Lily smiled and thanked her mom for the yummy cake.
+source_ids match (/translate vs PC): True
+enc_output_fnv1a match (/translate_ids vs PC): False (PC=8719d08e ESP=b8868fa5)
+target_ids match (/translate_ids vs PC): True
+PC  PT: Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo.
+ESP PT: Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo.
+
+============================================================
+EN: It started to rain, so they ran back inside the house.
+source_ids match (/translate vs PC): True
+enc_output_fnv1a match (/translate_ids vs PC): False (PC=3293ce48 ESP=1372dbd5)
+target_ids match (/translate_ids vs PC): True
+PC  PT: Primejou de chover, então correram de volta para dentro de casa.
+ESP PT: Primejou de chover, então correram de volta para dentro de casa.
+vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/firmware/esp32-s3-code-v6-len64_dynamic_int8$ 
