@@ -1,0 +1,8 @@
+artifacts_espdl/
+*.espdl
+*.onnx
+*.info
+*.pt
+*.pth
+__pycache__/
+*.py[cod]
