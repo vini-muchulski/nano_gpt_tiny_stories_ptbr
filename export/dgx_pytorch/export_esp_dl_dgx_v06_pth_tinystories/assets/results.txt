@@ -1,0 +1,2300 @@
+(.venv_espdl) vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr$ python3 export/dgx_pytorch/export_esp_dl_dgx_v06_pth_tinystories/quantize_espdl.py \
+  --onnx-dir export/dgx_pytorch/export_esp_dl_dgx_v06_pth_tinystories/artifacts_espdl/len64 \
+  --modes w8a16 w8a8 w16a16 \
+  --calib-samples 128 \
+  --decoder-steps-per-sample 2
+
+python3 export/dgx_pytorch/export_esp_dl_dgx_v06_pth_tinystories/evaluate_espdl.py \
+  --onnx-dir export/dgx_pytorch/export_esp_dl_dgx_v06_pth_tinystories/artifacts_espdl/len64 \
+  --modes w8a16 w8a8 w16a16
+
+    ___________ ____        ____  ____  ____
+   / ____/ ___// __ \      / __ \/ __ \/ __ \
+  / __/  \__ \/ /_/ /_____/ /_/ / /_/ / / / /
+ / /___ ___/ / ____/_____/ ____/ ____/ /_/ /
+/_____//____/_/         /_/   /_/    \___\_\
+
+
+[16:17:30] ConvTranspose Decomposition Pass Running ... Finished.
+/home/vini_muchulski/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/.venv_espdl/lib/python3.11/site-packages/esp_ppq/executor/op/torch/default.py:1508: UserWarning: Using a non-tuple sequence for multidimensional indexing is deprecated and will be changed in pytorch 2.9; use x[tuple(seq)] instead of x[seq]. In pytorch 2.9 this will be interpreted as tensor index, x[torch.tensor(seq)], which will result either in an error or a different result (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/python_variable_indexing.cpp:358.)
+  output = input_data[array_idx]
+[16:17:30] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:17:30] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:17:30] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 128/128 [00:02<00:00, 53.49it/s]
+Finished.
+[16:17:32] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:17:32] PPQ Passive Parameter Quantization Running ... Finished.
+[16:17:32] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [51]
+Num of Quantized Op:          [51]
+Num of Variable:              [104]
+Num of Quantized Var:         [104]
+------- Quantization Snapshot ------
+Num of Quant Config:          [163]
+ACTIVATED:                    [45]
+OVERLAPPED:                   [76]
+PASSIVE:                      [23]
+FP32:                         [19]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 23.29it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 13.49it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_11:  | ████████████████████ | 4.587%
+node_linear_5:   | █████████████████    | 3.938%
+node_linear_9:   | █████                | 1.187%
+node_linear_3:   | ███                  | 0.863%
+PPQ_Operation_1: | ███                  | 0.735%
+PPQ_Operation_0: | ██                   | 0.585%
+node_linear:     | ██                   | 0.456%
+node_linear_8:   | █                    | 0.402%
+node_linear_2:   | █                    | 0.332%
+node_linear_10:  | █                    | 0.331%
+node_linear_1:   | █                    | 0.314%
+node_linear_6:   | █                    | 0.281%
+node_linear_4:   | █                    | 0.222%
+node_linear_7:   |                      | 0.076%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 14/14 [00:01<00:00,  9.42it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_10:  | ████████████████████ | 0.125%
+node_linear_4:   | ███████████████████  | 0.117%
+node_linear_5:   | ██████████████       | 0.090%
+node_linear_11:  | ██████████████       | 0.085%
+node_linear_9:   | ███████████          | 0.068%
+node_linear_8:   | ████                 | 0.028%
+node_linear_2:   | ███                  | 0.016%
+node_linear_1:   | ██                   | 0.010%
+node_linear:     | █                    | 0.008%
+node_linear_7:   | █                    | 0.007%
+node_linear_6:   | █                    | 0.005%
+node_linear_3:   | █                    | 0.004%
+PPQ_Operation_1: |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:17:35]:  skip not QuantableOperation
+[16:19:31] ConvTranspose Decomposition Pass Running ... Finished.
+[16:19:31] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:19:31] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:19:31] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 256/256 [00:06<00:00, 40.19it/s]
+Finished.
+[16:19:38] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:19:38] PPQ Passive Parameter Quantization Running ... Finished.
+[16:19:38] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [89]
+Num of Quantized Op:          [89]
+Num of Variable:              [182]
+Num of Quantized Var:         [182]
+------- Quantization Snapshot ------
+Num of Quant Config:          [284]
+ACTIVATED:                    [74]
+OVERLAPPED:                   [138]
+PASSIVE:                      [36]
+FP32:                         [36]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 15.84it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00,  8.73it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 61.270%
+node_linear_13:  | ███████████          | 35.043%
+PPQ_Operation_2: | ██████████           | 31.867%
+node_linear_19:  | ██████████           | 29.227%
+node_linear_12:  | ███████              | 21.485%
+node_linear_17:  | █████                | 15.431%
+node_linear_10:  | ████                 | 13.678%
+node_linear_14:  | ████                 | 11.074%
+PPQ_Operation_3: | ███                  | 9.964%
+node_linear_11:  | ██                   | 7.573%
+node_linear_18:  | ██                   | 5.047%
+node_linear_3:   | █                    | 3.825%
+PPQ_Operation_0: | █                    | 3.359%
+node_linear_2:   |                      | 1.055%
+node_linear_1:   |                      | 0.925%
+node_linear_7:   |                      | 0.923%
+node_linear_4:   |                      | 0.824%
+node_linear_20:  |                      | 0.806%
+node_linear:     |                      | 0.783%
+PPQ_Operation_1: |                      | 0.705%
+node_linear_8:   |                      | 0.205%
+node_linear_16:  |                      | 0.026%
+node_linear_6:   |                      | 0.023%
+node_linear_15:  |                      | 0.007%
+node_linear_5:   |                      | 0.006%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 25/25 [00:04<00:00,  6.12it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.596%
+node_linear_19:  | ████                 | 0.108%
+node_linear_8:   | ██                   | 0.052%
+node_linear_20:  | █                    | 0.042%
+node_linear_2:   |                      | 0.014%
+node_linear_18:  |                      | 0.005%
+node_linear_12:  |                      | 0.005%
+node_linear_17:  |                      | 0.004%
+node_linear_7:   |                      | 0.002%
+node_linear:     |                      | 0.002%
+node_linear_16:  |                      | 0.001%
+node_linear_3:   |                      | 0.001%
+node_linear_1:   |                      | 0.001%
+node_linear_14:  |                      | 0.001%
+node_linear_6:   |                      | 0.001%
+node_linear_13:  |                      | 0.001%
+node_linear_11:  |                      | 0.001%
+node_linear_15:  |                      | 0.001%
+node_linear_4:   |                      | 0.000%
+node_linear_10:  |                      | 0.000%
+node_linear_5:   |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+PPQ_Operation_1: |                      | 0.000%
+PPQ_Operation_2: |                      | 0.000%
+PPQ_Operation_3: |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:19:43]:  Skip val_194 because it's not exportable
+[w8a16] enc=2386.75 KB + dec=3682.44 KB = 5.93 MB
+[16:21:20] ConvTranspose Decomposition Pass Running ... Finished.
+[16:21:20] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:21:20] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:21:20] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 128/128 [00:01<00:00, 66.41it/s]
+Calibration Progress(Phase 2): 100%|████████████████████████████████████████████████████████████████████████████████| 128/128 [00:02<00:00, 55.87it/s]
+Finished.
+[16:21:24] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:21:24] PPQ Passive Parameter Quantization Running ... Finished.
+[16:21:24] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [51]
+Num of Quantized Op:          [51]
+Num of Variable:              [104]
+Num of Quantized Var:         [104]
+------- Quantization Snapshot ------
+Num of Quant Config:          [163]
+ACTIVATED:                    [45]
+OVERLAPPED:                   [76]
+PASSIVE:                      [23]
+FP32:                         [19]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 24.67it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 18.29it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_5:   | ████████████████████ | 7.056%
+node_linear_11:  | ████████████████     | 5.534%
+node_linear_3:   | █████████            | 3.352%
+node_linear_9:   | ███████              | 2.522%
+PPQ_Operation_0: | ███████              | 2.500%
+node_linear_2:   | █████                | 1.837%
+PPQ_Operation_1: | ████                 | 1.574%
+node_linear:     | ████                 | 1.528%
+node_linear_8:   | ███                  | 1.239%
+node_linear_1:   | ███                  | 1.166%
+node_linear_6:   | ██                   | 0.775%
+node_linear_10:  | █                    | 0.630%
+node_linear_4:   | █                    | 0.619%
+node_linear_7:   |                      | 0.208%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 14/14 [00:01<00:00,  9.65it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.116%
+node_linear_5:   | ████████████████████ | 0.113%
+node_linear_11:  | ████████████████     | 0.092%
+node_linear_10:  | █████                | 0.034%
+node_linear_4:   | █████                | 0.033%
+node_linear_8:   | █████                | 0.032%
+node_linear_7:   | ███                  | 0.018%
+node_linear_1:   | █                    | 0.011%
+node_linear_3:   | █                    | 0.008%
+node_linear:     | █                    | 0.008%
+node_linear_6:   | █                    | 0.007%
+PPQ_Operation_1: |                      | 0.005%
+node_linear_2:   |                      | 0.005%
+PPQ_Operation_0: |                      | 0.004%
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:21:27]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:21:27]:  skip not QuantableOperation
+[16:21:56] ConvTranspose Decomposition Pass Running ... Finished.
+[16:21:56] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:21:56] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:21:56] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 256/256 [00:06<00:00, 40.27it/s]
+Calibration Progress(Phase 2): 100%|████████████████████████████████████████████████████████████████████████████████| 256/256 [00:08<00:00, 31.61it/s]
+Finished.
+[16:22:11] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:22:11] PPQ Passive Parameter Quantization Running ... Finished.
+[16:22:11] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [89]
+Num of Quantized Op:          [89]
+Num of Variable:              [182]
+Num of Quantized Var:         [182]
+------- Quantization Snapshot ------
+Num of Quant Config:          [284]
+ACTIVATED:                    [74]
+OVERLAPPED:                   [138]
+PASSIVE:                      [36]
+FP32:                         [36]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 14.88it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00,  8.55it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_13:  | ████████████████████ | 47.432%
+node_linear_12:  | ██████████████       | 32.655%
+PPQ_Operation_2: | ██████               | 13.802%
+node_linear_19:  | ██████               | 13.516%
+node_linear_9:   | ███                  | 7.996%
+node_linear_17:  | ███                  | 6.216%
+node_linear_14:  | ██                   | 5.405%
+PPQ_Operation_3: | ██                   | 5.161%
+node_linear_10:  | ██                   | 4.970%
+node_linear_11:  | █                    | 3.058%
+node_linear_18:  | █                    | 3.006%
+node_linear_3:   | █                    | 2.956%
+PPQ_Operation_0: | █                    | 2.414%
+node_linear:     | █                    | 1.425%
+node_linear_7:   |                      | 1.155%
+node_linear_20:  |                      | 0.907%
+node_linear_4:   |                      | 0.839%
+PPQ_Operation_1: |                      | 0.718%
+node_linear_2:   |                      | 0.516%
+node_linear_1:   |                      | 0.473%
+node_linear_8:   |                      | 0.233%
+node_linear_6:   |                      | 0.086%
+node_linear_15:  |                      | 0.079%
+node_linear_16:  |                      | 0.077%
+node_linear_5:   |                      | 0.068%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 25/25 [00:04<00:00,  5.78it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.254%
+node_linear_8:   | ████                 | 0.052%
+node_linear_20:  | ████                 | 0.051%
+node_linear_19:  | █                    | 0.012%
+node_linear_17:  | █                    | 0.009%
+node_linear_12:  |                      | 0.006%
+node_linear_18:  |                      | 0.005%
+node_linear_2:   |                      | 0.003%
+node_linear_15:  |                      | 0.003%
+node_linear_3:   |                      | 0.003%
+node_linear_7:   |                      | 0.003%
+node_linear:     |                      | 0.002%
+node_linear_16:  |                      | 0.002%
+node_linear_13:  |                      | 0.002%
+PPQ_Operation_3: |                      | 0.001%
+node_linear_6:   |                      | 0.001%
+node_linear_11:  |                      | 0.001%
+node_linear_14:  |                      | 0.001%
+PPQ_Operation_1: |                      | 0.001%
+node_linear_4:   |                      | 0.001%
+PPQ_Operation_0: |                      | 0.000%
+node_linear_1:   |                      | 0.000%
+PPQ_Operation_2: |                      | 0.000%
+node_linear_10:  |                      | 0.000%
+node_linear_5:   |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:22:17]:  Skip val_194 because it's not exportable
+[w8a8] enc=1338.7 KB + dec=2591.08 KB = 3.84 MB
+[16:23:11] ConvTranspose Decomposition Pass Running ... Finished.
+[16:23:11] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:23:11] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:23:11] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 128/128 [00:01<00:00, 71.39it/s]
+Finished.
+[16:23:13] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:23:13] PPQ Passive Parameter Quantization Running ... Finished.
+[16:23:13] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [51]
+Num of Quantized Op:          [51]
+Num of Variable:              [104]
+Num of Quantized Var:         [104]
+------- Quantization Snapshot ------
+Num of Quant Config:          [163]
+ACTIVATED:                    [45]
+OVERLAPPED:                   [76]
+PASSIVE:                      [23]
+FP32:                         [19]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 26.04it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 18.47it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_11:  | ███████████████████  | 0.000%
+node_linear_5:   | ██████████████████   | 0.000%
+node_linear_9:   | ███████              | 0.000%
+PPQ_Operation_1: | ████                 | 0.000%
+node_linear_3:   | ███                  | 0.000%
+node_linear_8:   | ███                  | 0.000%
+PPQ_Operation_0: | ██                   | 0.000%
+node_linear_6:   | ██                   | 0.000%
+node_linear_10:  | ██                   | 0.000%
+node_linear_2:   | █                    | 0.000%
+node_linear:     | █                    | 0.000%
+node_linear_1:   | █                    | 0.000%
+node_linear_4:   |                      | 0.000%
+node_linear_7:   |                      | 0.000%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 14/14 [00:01<00:00, 10.33it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ██████               | 0.000%
+node_linear_5:   | ███                  | 0.000%
+node_linear_10:  | ███                  | 0.000%
+node_linear_4:   | ██                   | 0.000%
+node_linear_11:  | ██                   | 0.000%
+node_linear_8:   | █                    | 0.000%
+node_linear_2:   |                      | 0.000%
+node_linear_3:   |                      | 0.000%
+node_linear_7:   |                      | 0.000%
+PPQ_Operation_1: |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+node_linear_1:   |                      | 0.000%
+node_linear:     |                      | 0.000%
+node_linear_6:   |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:23:15]:  skip not QuantableOperation
+[16:24:23] ConvTranspose Decomposition Pass Running ... Finished.
+[16:24:23] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:24:23] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:24:23] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 256/256 [00:07<00:00, 36.56it/s]
+Finished.
+[16:24:30] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:24:30] PPQ Passive Parameter Quantization Running ... Finished.
+[16:24:30] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [89]
+Num of Quantized Op:          [89]
+Num of Variable:              [182]
+Num of Quantized Var:         [182]
+------- Quantization Snapshot ------
+Num of Quant Config:          [284]
+ACTIVATED:                    [74]
+OVERLAPPED:                   [138]
+PASSIVE:                      [36]
+FP32:                         [36]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 14.92it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:01<00:00,  7.83it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.054%
+node_linear_12:  | ███████████████      | 0.039%
+node_linear_19:  | █████████████        | 0.034%
+node_linear_13:  | ███████              | 0.019%
+node_linear_10:  | ███████              | 0.019%
+PPQ_Operation_2: | ████                 | 0.012%
+node_linear_17:  | ████                 | 0.011%
+node_linear_11:  | ████                 | 0.011%
+node_linear_14:  | ████                 | 0.010%
+PPQ_Operation_3: | ███                  | 0.008%
+node_linear_18:  | ██                   | 0.005%
+node_linear_20:  | █                    | 0.002%
+node_linear_3:   |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+node_linear_7:   |                      | 0.000%
+node_linear_4:   |                      | 0.000%
+PPQ_Operation_1: |                      | 0.000%
+node_linear_2:   |                      | 0.000%
+node_linear_1:   |                      | 0.000%
+node_linear:     |                      | 0.000%
+node_linear_8:   |                      | 0.000%
+node_linear_16:  |                      | 0.000%
+node_linear_6:   |                      | 0.000%
+node_linear_5:   |                      | 0.000%
+node_linear_15:  |                      | 0.000%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 25/25 [00:04<00:00,  5.02it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.001%
+node_linear_19:  |                      | 0.000%
+node_linear_20:  |                      | 0.000%
+node_linear_8:   |                      | 0.000%
+node_linear_2:   |                      | 0.000%
+node_linear_17:  |                      | 0.000%
+node_linear_3:   |                      | 0.000%
+node_linear_18:  |                      | 0.000%
+node_linear_12:  |                      | 0.000%
+node_linear_15:  |                      | 0.000%
+node_linear_7:   |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+PPQ_Operation_1: |                      | 0.000%
+PPQ_Operation_2: |                      | 0.000%
+node_linear_13:  |                      | 0.000%
+node_linear:     |                      | 0.000%
+node_linear_16:  |                      | 0.000%
+node_linear_1:   |                      | 0.000%
+node_linear_6:   |                      | 0.000%
+node_linear_14:  |                      | 0.000%
+node_linear_10:  |                      | 0.000%
+PPQ_Operation_3: |                      | 0.000%
+node_linear_11:  |                      | 0.000%
+node_linear_4:   |                      | 0.000%
+node_linear_5:   |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_18 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:24:37]:  Skip val_194 because it's not exportable
+[w16a16] enc=2642.7 KB + dec=5089.7 KB = 7.55 MB
+Manifesto salvo em: /home/vini_muchulski/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/export/dgx_pytorch/export_esp_dl_dgx_v06_pth_tinystories/artifacts_espdl/len64/espdl_manifest.json
+
+    ___________ ____        ____  ____  ____
+   / ____/ ___// __ \      / __ \/ __ \/ __ \
+  / __/  \__ \/ /_/ /_____/ /_/ / /_/ / / / /
+ / /___ ___/ / ____/_____/ ____/ ____/ /_/ /
+/_____//____/_/         /_/   /_/    \___\_\
+
+
+[16:27:17] ConvTranspose Decomposition Pass Running ... Finished.
+/home/vini_muchulski/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/.venv_espdl/lib/python3.11/site-packages/esp_ppq/executor/op/torch/default.py:1508: UserWarning: Using a non-tuple sequence for multidimensional indexing is deprecated and will be changed in pytorch 2.9; use x[tuple(seq)] instead of x[seq]. In pytorch 2.9 this will be interpreted as tensor index, x[torch.tensor(seq)], which will result either in an error or a different result (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/python_variable_indexing.cpp:358.)
+  output = input_data[array_idx]
+[16:27:17] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:27:17] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:27:17] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 128/128 [00:02<00:00, 43.50it/s]
+Finished.
+[16:27:20] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:27:20] PPQ Passive Parameter Quantization Running ... Finished.
+[16:27:20] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [51]
+Num of Quantized Op:          [51]
+Num of Variable:              [104]
+Num of Quantized Var:         [104]
+------- Quantization Snapshot ------
+Num of Quant Config:          [163]
+ACTIVATED:                    [45]
+OVERLAPPED:                   [76]
+PASSIVE:                      [23]
+FP32:                         [19]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 22.02it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 11.01it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_11:  | ████████████████████ | 4.587%
+node_linear_5:   | █████████████████    | 3.938%
+node_linear_9:   | █████                | 1.187%
+node_linear_3:   | ███                  | 0.863%
+PPQ_Operation_1: | ███                  | 0.735%
+PPQ_Operation_0: | ██                   | 0.585%
+node_linear:     | ██                   | 0.456%
+node_linear_8:   | █                    | 0.402%
+node_linear_2:   | █                    | 0.332%
+node_linear_10:  | █                    | 0.331%
+node_linear_1:   | █                    | 0.314%
+node_linear_6:   | █                    | 0.281%
+node_linear_4:   | █                    | 0.222%
+node_linear_7:   |                      | 0.076%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 14/14 [00:02<00:00,  5.55it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_10:  | ████████████████████ | 0.125%
+node_linear_4:   | ███████████████████  | 0.117%
+node_linear_5:   | ██████████████       | 0.090%
+node_linear_11:  | ██████████████       | 0.085%
+node_linear_9:   | ███████████          | 0.068%
+node_linear_8:   | ████                 | 0.028%
+node_linear_2:   | ███                  | 0.016%
+node_linear_1:   | ██                   | 0.010%
+node_linear:     | █                    | 0.008%
+node_linear_7:   | █                    | 0.007%
+node_linear_6:   | █                    | 0.005%
+node_linear_3:   | █                    | 0.004%
+PPQ_Operation_1: |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:27:24]:  skip not QuantableOperation
+[16:29:31] ConvTranspose Decomposition Pass Running ... Finished.
+[16:29:31] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:29:31] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:29:31] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 256/256 [00:07<00:00, 36.31it/s]
+Finished.
+[16:29:38] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:29:38] PPQ Passive Parameter Quantization Running ... Finished.
+[16:29:38] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [89]
+Num of Quantized Op:          [89]
+Num of Variable:              [182]
+Num of Quantized Var:         [182]
+------- Quantization Snapshot ------
+Num of Quant Config:          [284]
+ACTIVATED:                    [74]
+OVERLAPPED:                   [138]
+PASSIVE:                      [36]
+FP32:                         [36]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 15.05it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00,  8.35it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 61.270%
+node_linear_13:  | ███████████          | 35.043%
+PPQ_Operation_2: | ██████████           | 31.867%
+node_linear_19:  | ██████████           | 29.227%
+node_linear_12:  | ███████              | 21.485%
+node_linear_17:  | █████                | 15.431%
+node_linear_10:  | ████                 | 13.678%
+node_linear_14:  | ████                 | 11.074%
+PPQ_Operation_3: | ███                  | 9.964%
+node_linear_11:  | ██                   | 7.573%
+node_linear_18:  | ██                   | 5.047%
+node_linear_3:   | █                    | 3.825%
+PPQ_Operation_0: | █                    | 3.359%
+node_linear_2:   |                      | 1.055%
+node_linear_1:   |                      | 0.925%
+node_linear_7:   |                      | 0.923%
+node_linear_4:   |                      | 0.824%
+node_linear_20:  |                      | 0.806%
+node_linear:     |                      | 0.783%
+PPQ_Operation_1: |                      | 0.705%
+node_linear_8:   |                      | 0.205%
+node_linear_16:  |                      | 0.026%
+node_linear_6:   |                      | 0.023%
+node_linear_15:  |                      | 0.007%
+node_linear_5:   |                      | 0.006%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 25/25 [00:05<00:00,  4.89it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.596%
+node_linear_19:  | ████                 | 0.108%
+node_linear_8:   | ██                   | 0.052%
+node_linear_20:  | █                    | 0.042%
+node_linear_2:   |                      | 0.014%
+node_linear_18:  |                      | 0.005%
+node_linear_12:  |                      | 0.005%
+node_linear_17:  |                      | 0.004%
+node_linear_7:   |                      | 0.002%
+node_linear:     |                      | 0.002%
+node_linear_16:  |                      | 0.001%
+node_linear_3:   |                      | 0.001%
+node_linear_1:   |                      | 0.001%
+node_linear_14:  |                      | 0.001%
+node_linear_6:   |                      | 0.001%
+node_linear_13:  |                      | 0.001%
+node_linear_11:  |                      | 0.001%
+node_linear_15:  |                      | 0.001%
+node_linear_4:   |                      | 0.000%
+node_linear_10:  |                      | 0.000%
+node_linear_5:   |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+PPQ_Operation_1: |                      | 0.000%
+PPQ_Operation_2: |                      | 0.000%
+PPQ_Operation_3: |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:29:45]:  Skip val_194 because it's not exportable
+[16:34:33] ConvTranspose Decomposition Pass Running ... Finished.
+[16:34:33] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:34:33] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:34:33] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 128/128 [00:01<00:00, 65.89it/s]
+Calibration Progress(Phase 2): 100%|████████████████████████████████████████████████████████████████████████████████| 128/128 [00:02<00:00, 57.68it/s]
+Finished.
+[16:34:37] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:34:37] PPQ Passive Parameter Quantization Running ... Finished.
+[16:34:37] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [51]
+Num of Quantized Op:          [51]
+Num of Variable:              [104]
+Num of Quantized Var:         [104]
+------- Quantization Snapshot ------
+Num of Quant Config:          [163]
+ACTIVATED:                    [45]
+OVERLAPPED:                   [76]
+PASSIVE:                      [23]
+FP32:                         [19]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 27.00it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 15.95it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_5:   | ████████████████████ | 7.056%
+node_linear_11:  | ████████████████     | 5.534%
+node_linear_3:   | █████████            | 3.352%
+node_linear_9:   | ███████              | 2.522%
+PPQ_Operation_0: | ███████              | 2.500%
+node_linear_2:   | █████                | 1.837%
+PPQ_Operation_1: | ████                 | 1.574%
+node_linear:     | ████                 | 1.528%
+node_linear_8:   | ███                  | 1.239%
+node_linear_1:   | ███                  | 1.166%
+node_linear_6:   | ██                   | 0.775%
+node_linear_10:  | █                    | 0.630%
+node_linear_4:   | █                    | 0.619%
+node_linear_7:   |                      | 0.208%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 14/14 [00:01<00:00, 10.23it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.116%
+node_linear_5:   | ████████████████████ | 0.113%
+node_linear_11:  | ████████████████     | 0.092%
+node_linear_10:  | █████                | 0.034%
+node_linear_4:   | █████                | 0.033%
+node_linear_8:   | █████                | 0.032%
+node_linear_7:   | ███                  | 0.018%
+node_linear_1:   | █                    | 0.011%
+node_linear_3:   | █                    | 0.008%
+node_linear:     | █                    | 0.008%
+node_linear_6:   | █                    | 0.007%
+PPQ_Operation_1: |                      | 0.005%
+node_linear_2:   |                      | 0.005%
+PPQ_Operation_0: |                      | 0.004%
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:34:40]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:34:40]:  skip not QuantableOperation
+[16:35:07] ConvTranspose Decomposition Pass Running ... Finished.
+[16:35:08] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:35:08] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:35:08] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 256/256 [00:06<00:00, 38.12it/s]
+Calibration Progress(Phase 2): 100%|████████████████████████████████████████████████████████████████████████████████| 256/256 [00:07<00:00, 32.81it/s]
+Finished.
+[16:35:23] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:35:23] PPQ Passive Parameter Quantization Running ... Finished.
+[16:35:23] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [89]
+Num of Quantized Op:          [89]
+Num of Variable:              [182]
+Num of Quantized Var:         [182]
+------- Quantization Snapshot ------
+Num of Quant Config:          [284]
+ACTIVATED:                    [74]
+OVERLAPPED:                   [138]
+PASSIVE:                      [36]
+FP32:                         [36]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 15.35it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00,  8.53it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_13:  | ████████████████████ | 47.432%
+node_linear_12:  | ██████████████       | 32.655%
+PPQ_Operation_2: | ██████               | 13.802%
+node_linear_19:  | ██████               | 13.516%
+node_linear_9:   | ███                  | 7.996%
+node_linear_17:  | ███                  | 6.216%
+node_linear_14:  | ██                   | 5.405%
+PPQ_Operation_3: | ██                   | 5.161%
+node_linear_10:  | ██                   | 4.970%
+node_linear_11:  | █                    | 3.058%
+node_linear_18:  | █                    | 3.006%
+node_linear_3:   | █                    | 2.956%
+PPQ_Operation_0: | █                    | 2.414%
+node_linear:     | █                    | 1.425%
+node_linear_7:   |                      | 1.155%
+node_linear_20:  |                      | 0.907%
+node_linear_4:   |                      | 0.839%
+PPQ_Operation_1: |                      | 0.718%
+node_linear_2:   |                      | 0.516%
+node_linear_1:   |                      | 0.473%
+node_linear_8:   |                      | 0.233%
+node_linear_6:   |                      | 0.086%
+node_linear_15:  |                      | 0.079%
+node_linear_16:  |                      | 0.077%
+node_linear_5:   |                      | 0.068%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 25/25 [00:04<00:00,  5.50it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.254%
+node_linear_8:   | ████                 | 0.052%
+node_linear_20:  | ████                 | 0.051%
+node_linear_19:  | █                    | 0.012%
+node_linear_17:  | █                    | 0.009%
+node_linear_12:  |                      | 0.006%
+node_linear_18:  |                      | 0.005%
+node_linear_2:   |                      | 0.003%
+node_linear_15:  |                      | 0.003%
+node_linear_3:   |                      | 0.003%
+node_linear_7:   |                      | 0.003%
+node_linear:     |                      | 0.002%
+node_linear_16:  |                      | 0.002%
+node_linear_13:  |                      | 0.002%
+PPQ_Operation_3: |                      | 0.001%
+node_linear_6:   |                      | 0.001%
+node_linear_11:  |                      | 0.001%
+node_linear_14:  |                      | 0.001%
+PPQ_Operation_1: |                      | 0.001%
+node_linear_4:   |                      | 0.001%
+PPQ_Operation_0: |                      | 0.000%
+node_linear_1:   |                      | 0.000%
+PPQ_Operation_2: |                      | 0.000%
+node_linear_10:  |                      | 0.000%
+node_linear_5:   |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:35:29]:  Skip val_194 because it's not exportable
+[16:38:57] ConvTranspose Decomposition Pass Running ... Finished.
+[16:38:58] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:38:58] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:38:58] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 128/128 [00:01<00:00, 67.88it/s]
+Finished.
+[16:39:00] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:39:00] PPQ Passive Parameter Quantization Running ... Finished.
+[16:39:00] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [51]
+Num of Quantized Op:          [51]
+Num of Variable:              [104]
+Num of Quantized Var:         [104]
+------- Quantization Snapshot ------
+Num of Quant Config:          [163]
+ACTIVATED:                    [45]
+OVERLAPPED:                   [76]
+PASSIVE:                      [23]
+FP32:                         [19]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 24.75it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 18.01it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_11:  | ███████████████████  | 0.000%
+node_linear_5:   | ██████████████████   | 0.000%
+node_linear_9:   | ███████              | 0.000%
+PPQ_Operation_1: | ████                 | 0.000%
+node_linear_3:   | ███                  | 0.000%
+node_linear_8:   | ███                  | 0.000%
+PPQ_Operation_0: | ██                   | 0.000%
+node_linear_6:   | ██                   | 0.000%
+node_linear_10:  | ██                   | 0.000%
+node_linear_2:   | █                    | 0.000%
+node_linear:     | █                    | 0.000%
+node_linear_1:   | █                    | 0.000%
+node_linear_4:   |                      | 0.000%
+node_linear_7:   |                      | 0.000%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 14/14 [00:01<00:00, 10.49it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ██████               | 0.000%
+node_linear_5:   | ███                  | 0.000%
+node_linear_10:  | ███                  | 0.000%
+node_linear_4:   | ██                   | 0.000%
+node_linear_11:  | ██                   | 0.000%
+node_linear_8:   | █                    | 0.000%
+node_linear_2:   |                      | 0.000%
+node_linear_3:   |                      | 0.000%
+node_linear_7:   |                      | 0.000%
+PPQ_Operation_1: |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+node_linear_1:   |                      | 0.000%
+node_linear:     |                      | 0.000%
+node_linear_6:   |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip source_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_14 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_15 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_13 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip encoder_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_16 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  Skip PPQ_Variable_17 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:39:02]:  skip not QuantableOperation
+[16:40:06] ConvTranspose Decomposition Pass Running ... Finished.
+[16:40:06] PPQ Quantization Fusion Pass Running ...       Finished.
+[16:40:06] PPQ Quantize Simplify Pass Running ...         Finished.
+[16:40:06] PPQ Parameter Quantization Pass Running ...    Finished.
+Calibration Progress(Phase 1): 100%|████████████████████████████████████████████████████████████████████████████████| 256/256 [00:06<00:00, 38.74it/s]
+Finished.
+[16:40:13] PPQ Quantization Alignment Pass Running ...    Finished.
+[16:40:13] PPQ Passive Parameter Quantization Running ... Finished.
+[16:40:13] ESPDL LUT Fusion Pass Running ...              Finished.
+--------- Network Snapshot ---------
+Num of Op:                    [89]
+Num of Quantized Op:          [89]
+Num of Variable:              [182]
+Num of Quantized Var:         [182]
+------- Quantization Snapshot ------
+Num of Quant Config:          [284]
+ACTIVATED:                    [74]
+OVERLAPPED:                   [138]
+PASSIVE:                      [36]
+FP32:                         [36]
+Network Quantization Finished.
+Analysing Graphwise Quantization Error(Phrase 1):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00, 15.31it/s]
+Analysing Graphwise Quantization Error(Phrase 2):: 100%|████████████████████████████████████████████████████████████████| 8/8 [00:00<00:00,  8.52it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.054%
+node_linear_12:  | ███████████████      | 0.039%
+node_linear_19:  | █████████████        | 0.034%
+node_linear_13:  | ███████              | 0.019%
+node_linear_10:  | ███████              | 0.019%
+PPQ_Operation_2: | ████                 | 0.012%
+node_linear_17:  | ████                 | 0.011%
+node_linear_11:  | ████                 | 0.011%
+node_linear_14:  | ████                 | 0.010%
+PPQ_Operation_3: | ███                  | 0.008%
+node_linear_18:  | ██                   | 0.005%
+node_linear_20:  | █                    | 0.002%
+node_linear_3:   |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+node_linear_7:   |                      | 0.000%
+node_linear_4:   |                      | 0.000%
+PPQ_Operation_1: |                      | 0.000%
+node_linear_2:   |                      | 0.000%
+node_linear_1:   |                      | 0.000%
+node_linear:     |                      | 0.000%
+node_linear_8:   |                      | 0.000%
+node_linear_16:  |                      | 0.000%
+node_linear_6:   |                      | 0.000%
+node_linear_5:   |                      | 0.000%
+node_linear_15:  |                      | 0.000%
+Analysing Layerwise quantization error:: 100%|████████████████████████████████████████████████████████████████████████| 25/25 [00:04<00:00,  5.57it/s]
+Layer            | NOISE:SIGNAL POWER RATIO 
+node_linear_9:   | ████████████████████ | 0.001%
+node_linear_19:  |                      | 0.000%
+node_linear_20:  |                      | 0.000%
+node_linear_8:   |                      | 0.000%
+node_linear_2:   |                      | 0.000%
+node_linear_17:  |                      | 0.000%
+node_linear_3:   |                      | 0.000%
+node_linear_18:  |                      | 0.000%
+node_linear_12:  |                      | 0.000%
+node_linear_15:  |                      | 0.000%
+node_linear_7:   |                      | 0.000%
+PPQ_Operation_0: |                      | 0.000%
+PPQ_Operation_1: |                      | 0.000%
+PPQ_Operation_2: |                      | 0.000%
+node_linear_13:  |                      | 0.000%
+node_linear:     |                      | 0.000%
+node_linear_16:  |                      | 0.000%
+node_linear_1:   |                      | 0.000%
+node_linear_6:   |                      | 0.000%
+node_linear_14:  |                      | 0.000%
+node_linear_10:  |                      | 0.000%
+PPQ_Operation_3: |                      | 0.000%
+node_linear_11:  |                      | 0.000%
+node_linear_4:   |                      | 0.000%
+node_linear_5:   |                      | 0.000%
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip val_194 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip decoder_ids because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_5 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_23 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_24 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_29 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_30 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_2 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_19 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_20 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_21 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_0 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_3 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_31 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_4 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_22 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_6 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_32 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_7 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_33 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_8 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_25 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_26 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_27 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_1 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_9 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_34 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  skip not QuantableOperation
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_10 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_28 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip cross_attn_bias because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_11 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_35 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_12 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip PPQ_Variable_36 because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip step_idx because it's not exportable
+[INFO][ESPDL][2026-12-29 16:40:19]:  Skip val_194 because it's not exportable
+
+{
+  "onnx_dir": "/home/vini_muchulski/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/export/dgx_pytorch/export_esp_dl_dgx_v06_pth_tinystories/artifacts_espdl/len64",
+  "seq_len": 64,
+  "target": "esp32s3",
+  "eval_tf_samples": 40,
+  "eval_gen_samples": 20,
+  "variants": {
+    "onnx_fp32": {
+      "size_kb": 15277.05,
+      "tf_metrics": {
+        "loss": 0.7103,
+        "perplexity": 2.0346,
+        "token_accuracy": 0.8607,
+        "tokens_evaluated": 2520
+      },
+      "gen_metrics": {
+        "num_samples": 20,
+        "bleu": 72.78,
+        "chrf": 81.57
+      }
+    },
+    "w8a16": {
+      "size_kb": 6018.72,
+      "tf_metrics": {
+        "loss": 0.731,
+        "perplexity": 2.0772,
+        "token_accuracy": 0.856,
+        "tokens_evaluated": 2520
+      },
+      "gen_metrics": {
+        "num_samples": 20,
+        "bleu": 72.77,
+        "chrf": 81.68
+      }
+    },
+    "w8a8": {
+      "size_kb": 3903.3,
+      "tf_metrics": {
+        "loss": 0.7511,
+        "perplexity": 2.1194,
+        "token_accuracy": 0.8563,
+        "tokens_evaluated": 2520
+      },
+      "gen_metrics": {
+        "num_samples": 20,
+        "bleu": 72.76,
+        "chrf": 81.5
+      }
+    },
+    "w16a16": {
+      "size_kb": 7681.94,
+      "tf_metrics": {
+        "loss": 0.711,
+        "perplexity": 2.0361,
+        "token_accuracy": 0.8607,
+        "tokens_evaluated": 2520
+      },
+      "gen_metrics": {
+        "num_samples": 20,
+        "bleu": 72.77,
+        "chrf": 81.58
+      }
+    }
+  },
+  "sample_translations": {
+    "onnx_fp32": {
+      "Once upon a time there was a little cat who loved to play in the park.": "Era uma vez um pequeno gato que adorava brincar no parque.",
+      "The boy opened the door and saw a big red ball waiting for him.": "O menino abriu a porta e viu uma bola vermelha grande esperando por ele.",
+      "Lily smiled and thanked her mom for the yummy cake.": "Lívia sorriu e agradeceu à sua mãe pelo bolo delicioso.",
+      "It started to rain, so they ran back inside the house.": "Começou a chover, então correram de volta para dentro de casa."
+    },
+    "w8a16": {
+      "Once upon a time there was a little cat who loved to play in the park.": "Era uma vez um pequeno gato que adorava brincar no parque.",
+      "The boy opened the door and saw a big red ball waiting for him.": "O menino abriu a porta e viu uma bola vermelha grande esperando por ele.",
+      "Lily smiled and thanked her mom for the yummy cake.": "Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo.",
+      "It started to rain, so they ran back inside the house.": "Começou a chover, então correram de volta para dentro de casa."
+    },
+    "w8a8": {
+      "Once upon a time there was a little cat who loved to play in the park.": "Era uma vez um pequeno gato que adorava brincar no parque.",
+      "The boy opened the door and saw a big red ball waiting for him.": "O menino abriu a porta e viu uma bola vermelha grande esperando por ele.",
+      "Lily smiled and thanked her mom for the yummy cake.": "Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo.",
+      "It started to rain, so they ran back inside the house.": " chover, então correram de volta para dentro de casa."
+    },
+    "w16a16": {
+      "Once upon a time there was a little cat who loved to play in the park.": "Era uma vez um pequeno gato que adorava brincar no parque.",
+      "The boy opened the door and saw a big red ball waiting for him.": "O menino abriu a porta e viu uma bola vermelha grande esperando por ele.",
+      "Lily smiled and thanked her mom for the yummy cake.": "Lívia sorriu e agradeceu à sua mãe pelo bolo delicioso.",
+      "It started to rain, so they ran back inside the house.": "Começou a chover, então correram de volta para dentro de casa."
+    }
+  }
+}
+Relatório salvo em: /home/vini_muchulski/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/export/dgx_pytorch/export_esp_dl_dgx_v06_pth_tinystories/artifacts_espdl/len64/espdl_evaluation_report.json
+(.venv_espdl) vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr$ 
+(.venv_espdl) vini_muchulski@vini-muchulski:~/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr$ 
