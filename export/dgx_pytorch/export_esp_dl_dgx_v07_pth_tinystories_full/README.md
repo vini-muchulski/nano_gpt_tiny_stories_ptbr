@@ -68,3 +68,24 @@ python3 export/dgx_pytorch/export_esp_dl_dgx_v07_pth_tinystories_full/evaluate_e
   --onnx-dir export/dgx_pytorch/export_esp_dl_dgx_v07_pth_tinystories_full/artifacts_espdl/len64_qat_w8a8 \
   --modes w8a8 w8a16
 ```
+
+## Resultados Medidos (`L=64`, `opset 23`, calibração real 128 amostras)
+
+Avaliação sobre 40 pares de teste (teacher-forced, `2.520` tokens) e 20 pares de teste (geração greedy `BLEU`/`chrF`), com `RMSNormalization` nativo (`encoder`: 203 ops / 17 `RMSNormalization`; `decoder`: 156 ops / 15 `RMSNormalization`; `0` ops fora da matriz ESP-DL; paridade FP32 `max_abs_diff <= 9.5e-6`) e `node_embedding` em `INT8` dentro de `w8a16`.
+
+| Checkpoint / Variante | Encoder (`.espdl`) | Decoder (`.espdl`) | Total | Loss | PPL | Acc | BLEU | chrF |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`v07` base** `onnx_fp32` | 6,82 MB | 10,01 MB | 16,84 MB | 0.6590 | 1.9329 | 87.90% | 76.59 | 83.69 |
+| **`v07` base** `w8a8` | 1,76 MB | 2,58 MB | 4,34 MB | 0.8836 | 2.4196 | 85.04% | 68.31 | 78.20 |
+| **`v07` base `w8a16`** | **1,82 MB** | **2,62 MB** | **4,43 MB** | **0.6686** | **1.9514** | **87.62%** | **77.24** | **84.30** |
+| **`v07` QAT `w8a8`** `onnx_fp32` | 6,82 MB | 10,01 MB | 16,84 MB | 0.6640 | 1.9425 | 87.74% | 75.43 | 82.93 |
+| **`v07` QAT `w8a8` (`w8a8`)** | **1,76 MB** | **2,58 MB** | **4,34 MB** | **0.7032** | **2.0202** | **86.43%** | **74.75** | **82.73%** |
+| **`v07` QAT `w8a8`** `w8a16` | 1,81 MB | 2,62 MB | 4,43 MB | 0.6593 | 1.9335 | 87.42% | 76.23 | 84.02 |
+
+### Conclusões de Deploy (ESP32-S3)
+- **`RMSNormalization` nativo (`opset 23`):** eliminou o `NaN` em `w8a8` que ocorria com `RMSNorm` decomposto (`Div`/`Sqrt` INT8 em opset 18).
+- **Embedding `INT8` em `w8a16`:** reduziu `w8a16` de `6,52 MB` para `4,43 MB` (`-2,09 MB`), ficando apenas `+96 KB` acima de `w8a8`.
+- **Ganho real do QAT em `w8a8`:** recuperou `+6.44` BLEU, `+4.53` chrF, `+1.39 pp` Acc e `-0.1804` Loss em relação ao PTQ puro (`v07 base w8a8`), superando o `v06 onnx_fp32` (`BLEU 72.78`).
+- **Escolha por perfil:**
+  - **Máxima qualidade:** `len64_base / w8a16` (`4,43 MB`, `BLEU 77.24`, `Acc 87.62%`).
+  - **Máxima velocidade SIMD (`INT8 × INT8`):** `len64_qat_w8a8 / w8a8` (`4,34 MB`, `BLEU 74.75`, `Acc 86.43%`).

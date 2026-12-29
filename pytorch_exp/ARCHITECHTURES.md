@@ -27,8 +27,8 @@ Resumo comparativo dos experimentos Transformer Encoder–Decoder EN→PT-BR em 
 | Modelo | Status | Val Loss | Test Loss | Test PPL | Test Acc | BLEU / chrF (200) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`v06`** | Treinado + ESP-DL validado | `0.4180` | `0.3927` | `1.4810` | `89.77%` | `72.78 / 81.57` *(20, L=64)* |
-| **`v07` base (FP32/BF16)** | Treinado | `0.3542` | `0.3344` | `1.3971` | **`92.03%`** | **`68.59 / 79.01`** |
-| **`v07` QAT (`FakeQuant w8a8`)** | Treinado (`+8k` steps, `13,3 min`) | `0.3139` | **`0.2945`** | **`1.3425`** | **`91.95%`** | **`67.86 / 78.49`** |
+| **`v07` base (FP32/BF16)** | Treinado + ESP-DL validado | `0.3542` | `0.3344` | `1.3971` | **`92.03%`** | **`68.59 / 79.01`** |
+| **`v07` QAT (`FakeQuant w8a8`)** | Treinado + ESP-DL validado (`+8k` steps, `13,3 min`) | `0.3139` | **`0.2945`** | **`1.3425`** | **`91.95%`** | **`67.86 / 78.49`** |
 | **`v08`** | Implementado (`10/10` sanity pass) | — | — | — | — | — |
 
 ---
@@ -36,5 +36,5 @@ Resumo comparativo dos experimentos Transformer Encoder–Decoder EN→PT-BR em 
 ## Evolução Resumida
 
 1. **`v06`:** provou paridade 1:1 com o `dgx_06` TensorFlow (`89.77%` vs. `89.89%`) com `38%` menos tempo de treino e validou a cadeia PyTorch → ONNX → ESP-PPQ → ESP-DL (`w8a8` `3,84 MB`, `BLEU 72.76`; `w8a16` `5,93 MB`, `BLEU 72.77`).
-2. **`v07`:** elevou a acurácia em **`+2,26 pp`** (`89.77% → 92.03%`) em quase metade do tempo (`42,9 min`) e eliminou a degradação de quantização estática (`Pre-Norm RMSNorm` + `QK-Norm` + QAT PoT `w8a8` mantendo `98,9%` do BLEU FP32).
+2. **`v07`:** elevou a acurácia em **`+2,26 pp`** (`89.77% → 92.03%`) em quase metade do tempo (`42,9 min`) e validou a exportação ESP-DL (`opset 23`, `RMSNormalization` nativo, embedding `INT8` em `w8a16`): **`v07 base w8a16`** atingiu `BLEU 77.24` / `Acc 87.62%` em `4,43 MB` (`L=64`), e **`v07 QAT w8a8`** atingiu `BLEU 74.75` / `Acc 86.43%` em `4,34 MB` (`+6,44` BLEU sobre PTQ puro `68.31`, superando o `v06 onnx_fp32`).
 3. **`v08`:** amplia o corpo em `+50%` (`6E/2D`, `SwiGLU=384`) mantendo o embedding em `d=128` (`~4,8 MB` estimado em ESP-DL `w8a8`), reduz o KV-cache pela metade via GQA `4/2` (`32 KiB` INT8 em `L=64`, `64 KiB` em `L=128`) e unifica o contrato de inferência incremental (`encode_kv` + `decode_step`).
