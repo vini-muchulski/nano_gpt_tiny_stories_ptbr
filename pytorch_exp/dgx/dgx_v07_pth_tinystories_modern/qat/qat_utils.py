@@ -17,13 +17,21 @@ from config import ExperimentConfig, ModelConfig
 from engine import (
     RunningTokenMetrics,
     append_history_entry,
-    create_optimizer_and_scheduler,
+    cosine_warmup_lr,
     evaluate_loader,
     format_duration,
     load_history,
     load_model_from_best_weights,
 )
-from model import TiedEmbeddingOutput, Transformer, masked_loss_stats
+from model import (
+    MultiHeadAttention,
+    RMSNorm,
+    RotaryEmbedding,
+    SwiGLU,
+    TiedEmbeddingOutput,
+    Transformer,
+    masked_loss_stats,
+)
 
 
 @dataclass
@@ -56,19 +64,47 @@ def pot_fake_quant(
 
 
 class PoTActivationFakeQuant(nn.Module):
-    def __init__(self, bits: int = 8, ema_decay: float = 0.99):
+    def __init__(
+        self,
+        bits: int = 8,
+        ema_decay: float = 0.99,
+        device: torch.device | None = None,
+    ):
         super().__init__()
         self.bits = bits
         self.ema_decay = ema_decay
-        self.register_buffer("running_max", torch.zeros((), dtype=torch.float32))
-        self.register_buffer("initialized", torch.zeros((), dtype=torch.bool))
+        self._has_init = False
+        self.register_buffer("running_max", torch.zeros((), dtype=torch.float32, device=device))
+        self.register_buffer("initialized", torch.zeros((), dtype=torch.bool, device=device))
+
+    def _load_from_state_dict(
+        self,
+        state_dict: dict[str, Any],
+        prefix: str,
+        local_metadata: dict[str, Any],
+        strict: bool,
+        missing_keys: list[str],
+        unexpected_keys: list[str],
+        error_msgs: list[str],
+    ) -> None:
+        super()._load_from_state_dict(
+            state_dict,
+            prefix,
+            local_metadata,
+            strict,
+            missing_keys,
+            unexpected_keys,
+            error_msgs,
+        )
+        self._has_init = bool(self.initialized.item())
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
-        if self.training or not bool(self.initialized.item()):
+        if self.training or not self._has_init:
             batch_max = inputs.detach().float().abs().amax().clamp_min(1e-8)
-            if not bool(self.initialized.item()):
+            if not self._has_init:
                 self.running_max.copy_(batch_max)
                 self.initialized.fill_(True)
+                self._has_init = True
             else:
                 self.running_max.mul_(self.ema_decay).add_(batch_max * (1.0 - self.ema_decay))
         return pot_fake_quant(inputs, self.running_max, self.bits)
@@ -88,7 +124,11 @@ class QATLinear(nn.Module):
         self.weight_bits = weight_bits
         self.weight = linear.weight
         self.bias = linear.bias
-        self.act_quant = PoTActivationFakeQuant(bits=activation_bits, ema_decay=ema_decay)
+        self.act_quant = PoTActivationFakeQuant(
+            bits=activation_bits,
+            ema_decay=ema_decay,
+            device=linear.weight.device,
+        )
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         x_q = self.act_quant(inputs)
@@ -124,7 +164,11 @@ class QATTiedEmbeddingOutput(nn.Module):
         super().__init__()
         self.weight_bits = weight_bits
         self.weight = tied_output.weight
-        self.act_quant = PoTActivationFakeQuant(bits=activation_bits, ema_decay=ema_decay)
+        self.act_quant = PoTActivationFakeQuant(
+            bits=activation_bits,
+            ema_decay=ema_decay,
+            device=tied_output.weight.device,
+        )
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         x_q = self.act_quant(inputs)
@@ -133,21 +177,141 @@ class QATTiedEmbeddingOutput(nn.Module):
         return F.linear(x_q, w_q, None)
 
 
-def _replace_linear_modules(module: nn.Module, qat_cfg: QATConfig) -> int:
-    replaced = 0
+class QATSwiGLU(nn.Module):
+    def __init__(self, ffn: SwiGLU, qat_cfg: QATConfig):
+        super().__init__()
+        device = ffn.gate_proj.weight.device
+        self.gate_proj = QATLinear(
+            ffn.gate_proj,
+            weight_bits=qat_cfg.weight_bits,
+            activation_bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+        )
+        self.up_proj = QATLinear(
+            ffn.up_proj,
+            weight_bits=qat_cfg.weight_bits,
+            activation_bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+        )
+        self.down_proj = QATLinear(
+            ffn.down_proj,
+            weight_bits=qat_cfg.weight_bits,
+            activation_bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+        )
+        self.gate_quant = PoTActivationFakeQuant(
+            bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+            device=device,
+        )
+        self.up_quant = PoTActivationFakeQuant(
+            bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+            device=device,
+        )
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        gate = self.gate_quant(F.silu(self.gate_proj(inputs)))
+        up = self.up_quant(self.up_proj(inputs))
+        return self.down_proj(gate * up)
+
+
+class QATMultiHeadAttention(nn.Module):
+    def __init__(self, attn: MultiHeadAttention, qat_cfg: QATConfig):
+        super().__init__()
+        device = attn.query_projection.weight.device
+        self.d_model = attn.d_model
+        self.num_heads = attn.num_heads
+        self.head_depth = attn.head_depth
+        self.use_qk_norm = attn.use_qk_norm
+        self.query_projection = QATLinear(
+            attn.query_projection,
+            weight_bits=qat_cfg.weight_bits,
+            activation_bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+        )
+        self.key_projection = QATLinear(
+            attn.key_projection,
+            weight_bits=qat_cfg.weight_bits,
+            activation_bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+        )
+        self.value_projection = QATLinear(
+            attn.value_projection,
+            weight_bits=qat_cfg.weight_bits,
+            activation_bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+        )
+        self.output_projection = QATLinear(
+            attn.output_projection,
+            weight_bits=qat_cfg.weight_bits,
+            activation_bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+        )
+        self.q_norm = attn.q_norm
+        self.k_norm = attn.k_norm
+        self.q_quant = PoTActivationFakeQuant(
+            bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+            device=device,
+        )
+        self.k_quant = PoTActivationFakeQuant(
+            bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+            device=device,
+        )
+        self.v_quant = PoTActivationFakeQuant(
+            bits=qat_cfg.activation_bits,
+            ema_decay=qat_cfg.ema_decay,
+            device=device,
+        )
+
+    def _split_heads(self, inputs: torch.Tensor) -> torch.Tensor:
+        batch_size, seq_len, _ = inputs.shape
+        return inputs.view(batch_size, seq_len, self.num_heads, self.head_depth).transpose(1, 2)
+
+    def forward(
+        self,
+        queries: torch.Tensor,
+        keys: torch.Tensor,
+        values: torch.Tensor,
+        attention_mask: torch.Tensor | None = None,
+        is_causal: bool = False,
+        rotary: RotaryEmbedding | None = None,
+    ) -> torch.Tensor:
+        batch_size, query_len, _ = queries.shape
+        q = self._split_heads(self.query_projection(queries))
+        k = self._split_heads(self.key_projection(keys))
+        v = self._split_heads(self.value_projection(values))
+        if self.q_norm is not None and self.k_norm is not None:
+            q = self.q_norm(q)
+            k = self.k_norm(k)
+        if rotary is not None:
+            q = rotary(q)
+            k = rotary(k)
+        q = self.q_quant(q)
+        k = self.k_quant(k)
+        v = self.v_quant(v)
+        sdpa_mask = None if attention_mask is None else attention_mask.to(dtype=q.dtype)
+        attn = F.scaled_dot_product_attention(
+            q,
+            k,
+            v,
+            attn_mask=sdpa_mask,
+            is_causal=is_causal,
+        )
+        attn = attn.transpose(1, 2).contiguous().view(batch_size, query_len, self.d_model)
+        return self.output_projection(attn)
+
+
+def _replace_qat_modules(module: nn.Module, qat_cfg: QATConfig, counts: dict[str, int]) -> None:
     for name, child in list(module.named_children()):
-        if isinstance(child, nn.Linear):
-            setattr(
-                module,
-                name,
-                QATLinear(
-                    child,
-                    weight_bits=qat_cfg.weight_bits,
-                    activation_bits=qat_cfg.activation_bits,
-                    ema_decay=qat_cfg.ema_decay,
-                ),
-            )
-            replaced += 1
+        if isinstance(child, MultiHeadAttention):
+            setattr(module, name, QATMultiHeadAttention(child, qat_cfg))
+            counts["attention_wrapped"] += 1
+        elif isinstance(child, SwiGLU):
+            setattr(module, name, QATSwiGLU(child, qat_cfg))
+            counts["swiglu_wrapped"] += 1
         elif isinstance(child, TiedEmbeddingOutput):
             setattr(
                 module,
@@ -159,21 +323,38 @@ def _replace_linear_modules(module: nn.Module, qat_cfg: QATConfig) -> int:
                     ema_decay=qat_cfg.ema_decay,
                 ),
             )
-            replaced += 1
+            counts["head_wrapped"] += 1
+        elif isinstance(child, nn.Linear):
+            setattr(
+                module,
+                name,
+                QATLinear(
+                    child,
+                    weight_bits=qat_cfg.weight_bits,
+                    activation_bits=qat_cfg.activation_bits,
+                    ema_decay=qat_cfg.ema_decay,
+                ),
+            )
+            counts["linear_wrapped"] += 1
         else:
-            replaced += _replace_linear_modules(child, qat_cfg)
-    return replaced
+            _replace_qat_modules(child, qat_cfg, counts)
 
 
 def apply_qat_wrappers(model: Transformer, qat_cfg: QATConfig) -> dict[str, int]:
-    embedding_wrapped = 0
+    counts = {
+        "attention_wrapped": 0,
+        "swiglu_wrapped": 0,
+        "head_wrapped": 0,
+        "linear_wrapped": 0,
+        "embedding_wrapped": 0,
+    }
     if qat_cfg.quantize_embedding:
         if model.shared_embedding is not None:
             qat_emb = QATEmbedding(model.shared_embedding, weight_bits=qat_cfg.weight_bits)
             model.shared_embedding = qat_emb
             model.encoder.embedding = qat_emb
             model.decoder.embedding = qat_emb
-            embedding_wrapped = 1
+            counts["embedding_wrapped"] = 1
         else:
             model.encoder.embedding = QATEmbedding(
                 model.encoder.embedding,
@@ -183,23 +364,94 @@ def apply_qat_wrappers(model: Transformer, qat_cfg: QATConfig) -> dict[str, int]
                 model.decoder.embedding,
                 weight_bits=qat_cfg.weight_bits,
             )
-            embedding_wrapped = 2
+            counts["embedding_wrapped"] = 2
 
-    linear_wrapped = _replace_linear_modules(model, qat_cfg)
-    return {
-        "linear_and_head_wrapped": linear_wrapped,
-        "embedding_wrapped": embedding_wrapped,
-        "total_parameters": model.count_parameters(),
-    }
+    _replace_qat_modules(model, qat_cfg, counts)
+    counts["observers"] = sum(
+        1 for m in model.modules() if isinstance(m, PoTActivationFakeQuant)
+    )
+    counts["total_parameters"] = model.count_parameters()
+    return counts
+
+
+def _observer_state_keys(model: nn.Module) -> set[str]:
+    keys: set[str] = set()
+    for module_name, module in model.named_modules():
+        if isinstance(module, PoTActivationFakeQuant):
+            prefix = f"{module_name}." if module_name else ""
+            for buf_name, _ in module.named_buffers(recurse=False):
+                keys.add(f"{prefix}{buf_name}")
+    return keys
 
 
 def extract_clean_state_dict(model: Transformer) -> dict[str, torch.Tensor]:
-    clean: dict[str, torch.Tensor] = {}
-    for key, value in model.state_dict().items():
-        if ".act_quant." in key:
+    observer_keys = _observer_state_keys(model)
+    return {
+        key: value.detach().cpu().float()
+        for key, value in model.state_dict().items()
+        if key not in observer_keys
+    }
+
+
+def extract_observer_state_dict(model: Transformer) -> dict[str, torch.Tensor]:
+    observer_keys = _observer_state_keys(model)
+    return {
+        key: value.detach().cpu().clone()
+        for key, value in model.state_dict().items()
+        if key in observer_keys
+    }
+
+
+def create_qat_optimizer_and_scheduler(
+    model: nn.Module,
+    cfg: ExperimentConfig,
+) -> tuple[torch.optim.AdamW, torch.optim.lr_scheduler.LambdaLR]:
+    no_decay_ids = {
+        id(param)
+        for module in model.modules()
+        if isinstance(module, (nn.Embedding, QATEmbedding, RMSNorm, nn.LayerNorm))
+        for param in module.parameters(recurse=False)
+    }
+    decay_params: list[nn.Parameter] = []
+    no_decay_params: list[nn.Parameter] = []
+    for param in model.parameters():
+        if not param.requires_grad:
             continue
-        clean[key] = value.detach().cpu().float()
-    return clean
+        if param.ndim < 2 or id(param) in no_decay_ids:
+            no_decay_params.append(param)
+        else:
+            decay_params.append(param)
+
+    param_groups: list[dict[str, Any]] = []
+    if decay_params:
+        param_groups.append({"params": decay_params, "weight_decay": cfg.train.weight_decay})
+    if no_decay_params:
+        param_groups.append({"params": no_decay_params, "weight_decay": 0.0})
+
+    first_param = next(model.parameters(), None)
+    use_fused = first_param is not None and first_param.device.type == "cuda"
+    optimizer = torch.optim.AdamW(
+        param_groups,
+        lr=1.0,
+        betas=(cfg.train.adam_beta1, cfg.train.adam_beta2),
+        eps=cfg.train.adam_eps,
+        fused=use_fused,
+    )
+    warmup_steps = cfg.train.warmup_steps
+    max_steps = cfg.train.max_steps
+    peak_lr = cfg.train.peak_lr
+    min_lr = cfg.train.min_lr
+    scheduler = torch.optim.lr_scheduler.LambdaLR(
+        optimizer,
+        lr_lambda=lambda step: cosine_warmup_lr(
+            step,
+            warmup_steps=warmup_steps,
+            max_steps=max_steps,
+            peak_lr=peak_lr,
+            min_lr=min_lr,
+        ),
+    )
+    return optimizer, scheduler
 
 
 def load_base_model_for_qat(
@@ -278,13 +530,13 @@ def save_best_qat_weights(
     best_validation_loss: float,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    clean_state = extract_clean_state_dict(model)
     payload = {
         "step": int(step),
         "best_validation_loss": float(best_validation_loss),
         "model_config": asdict(model.config),
         "qat_config": asdict(qat_cfg),
-        "model_state_dict": clean_state,
+        "model_state_dict": extract_clean_state_dict(model),
+        "qat_observer_state": extract_observer_state_dict(model),
     }
     tmp_path = path.with_suffix(path.suffix + ".tmp")
     torch.save(payload, tmp_path)
@@ -306,7 +558,7 @@ def run_qat_finetuning(
     device: torch.device,
     train_batch_count: int,
 ) -> dict[str, Any]:
-    optimizer, scheduler = create_optimizer_and_scheduler(model, cfg)
+    optimizer, scheduler = create_qat_optimizer_and_scheduler(model, cfg)
     start_step = 0
     best_step = 0
     best_validation_loss = float("inf")
@@ -546,12 +798,21 @@ def evaluate_qat_and_save_results(
 
     qat_eval_model, _ = load_model_from_best_weights(cfg.best_weights_path, device=device)
     apply_qat_wrappers(qat_eval_model, qat_cfg)
-    calibrate_qat_observers(
-        qat_eval_model,
-        train_loader,
-        device=device,
-        num_batches=qat_cfg.calibration_batches,
-    )
+    observer_state = payload.get("qat_observer_state")
+    if observer_state:
+        missing, unexpected = qat_eval_model.load_state_dict(observer_state, strict=False)
+        if unexpected:
+            raise RuntimeError(f"Chaves inesperadas em qat_observer_state: {unexpected}")
+        observer_source = "checkpoint_best_step"
+    else:
+        calibrate_qat_observers(
+            qat_eval_model,
+            train_loader,
+            device=device,
+            num_batches=qat_cfg.calibration_batches,
+        )
+        observer_source = f"recalibrated_{qat_cfg.calibration_batches}_batches"
+
     qat_test_loss, qat_test_acc, _ = evaluate_loader(
         qat_eval_model,
         test_loader,
@@ -569,6 +830,7 @@ def evaluate_qat_and_save_results(
         "framework": f"pytorch {torch.__version__}",
         "params": clean_model.count_parameters(),
         "qat_config": asdict(qat_cfg),
+        "observer_source": observer_source,
         "config": cfg.to_results_config(),
         "training": {
             "steps_per_epoch_equiv": train_batch_count,

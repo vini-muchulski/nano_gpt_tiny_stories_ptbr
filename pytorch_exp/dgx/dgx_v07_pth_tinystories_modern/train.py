@@ -24,7 +24,12 @@ from engine import (
     set_global_seeds,
     train_model,
 )
-from evaluate import evaluate_test_and_save_results, generate_sample_translations
+from evaluate import (
+    compute_corpus_metrics,
+    evaluate_test_and_save_results,
+    generate_sample_translations,
+    save_generation_metrics_to_results,
+)
 from model import Transformer
 from tokenizer import SubwordTokenizer
 
@@ -120,14 +125,19 @@ def run_experiment(
             device=device,
             use_bf16=use_bf16,
         )
-        if prepared.test_pairs and cfg.train.num_sample_translations > 0:
-            generate_sample_translations(
+        if prepared.test_pairs and max(cfg.train.num_sample_translations, cfg.train.num_bleu_samples) > 0:
+            samples = generate_sample_translations(
                 best_model,
                 prepared.test_pairs,
                 tokenizer,
                 cfg,
                 device,
+                print_limit=cfg.train.num_sample_translations,
             )
+            corpus_scores = compute_corpus_metrics(samples)
+            if corpus_scores is not None:
+                save_generation_metrics_to_results(cfg.results_path, corpus_scores)
+                print("\nMétricas de geração:", json.dumps(corpus_scores, indent=2))
 
     return {
         "train_summary": train_summary,

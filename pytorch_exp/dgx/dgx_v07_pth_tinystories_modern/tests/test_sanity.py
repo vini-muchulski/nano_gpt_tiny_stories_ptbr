@@ -5,8 +5,10 @@ import sys
 from pathlib import Path
 
 EXPERIMENT_DIR = Path(__file__).resolve().parent.parent
-if str(EXPERIMENT_DIR) not in sys.path:
-    sys.path.append(str(EXPERIMENT_DIR))
+QAT_DIR = EXPERIMENT_DIR / "qat"
+for path_entry in (EXPERIMENT_DIR, QAT_DIR):
+    if str(path_entry) not in sys.path:
+        sys.path.append(str(path_entry))
 
 import numpy as np
 import torch
@@ -21,6 +23,13 @@ from engine import (
     set_global_seeds,
 )
 from model import RMSNorm, RotaryEmbedding, Transformer, masked_loss_stats, translate_greedy
+from qat_utils import (
+    PoTActivationFakeQuant,
+    QATConfig,
+    apply_qat_wrappers,
+    extract_clean_state_dict,
+    extract_observer_state_dict,
+)
 from tokenizer import SubwordTokenizer
 
 
@@ -239,6 +248,64 @@ def test_shared_tokenizer_and_greedy() -> None:
     assert isinstance(out, str)
 
 
+def test_qat_wrappers_observers_and_clean_export() -> None:
+    set_global_seeds(42)
+    cfg = ModelConfig(
+        vocab_size=64,
+        d_model=32,
+        num_encoder_layers=2,
+        num_decoder_layers=1,
+        ffn_units=64,
+        num_heads=4,
+        dropout_rate=0.0,
+    )
+    model = Transformer(cfg)
+    expected_params = model.count_parameters()
+    qat_cfg = QATConfig(weight_bits=8, activation_bits=8, ema_decay=0.99, quantize_embedding=True)
+    summary = apply_qat_wrappers(model, qat_cfg)
+    assert summary["total_parameters"] == expected_params
+    assert summary["attention_wrapped"] == 4
+    assert summary["swiglu_wrapped"] == 3
+    assert summary["observers"] > 0
+    assert model.encoder.embedding.weight is model.decoder.embedding.weight
+    assert model.output_projection.weight is model.encoder.embedding.weight
+
+    model_device = next(model.parameters()).device
+    for module in model.modules():
+        if isinstance(module, PoTActivationFakeQuant):
+            assert module.running_max.device == model_device
+            assert module.initialized.device == model_device
+
+    src = torch.tensor([[2, 5, 6, 7, 3, 0]], dtype=torch.long)
+    tgt = torch.tensor([[2, 8, 9, 10, 3, 0]], dtype=torch.long)
+    logits = model(src, tgt[:, :-1])
+    loss, _, _, _ = masked_loss_stats(tgt[:, 1:], logits, padding_id=0)
+    assert torch.isfinite(loss)
+    loss.backward()
+    assert model.shared_embedding.weight.grad is not None
+    assert torch.isfinite(model.shared_embedding.weight.grad).all()
+
+    clean_state = extract_clean_state_dict(model)
+    observer_state = extract_observer_state_dict(model)
+    assert len(observer_state) == summary["observers"] * 2
+
+    clean_model = Transformer(cfg)
+    clean_model.load_state_dict(clean_state, strict=True)
+
+    model.eval()
+    with torch.no_grad():
+        ref_logits = model(src, tgt[:, :-1])
+
+    restored = Transformer(cfg)
+    restored.load_state_dict(clean_state, strict=True)
+    apply_qat_wrappers(restored, qat_cfg)
+    restored.load_state_dict(observer_state, strict=False)
+    restored.eval()
+    with torch.no_grad():
+        restored_logits = restored(src, tgt[:, :-1])
+    assert torch.allclose(ref_logits, restored_logits, atol=1e-6)
+
+
 def run_all() -> None:
     tests = [
         test_parameter_count_weight_tying_and_bias_free,
@@ -249,6 +316,7 @@ def run_all() -> None:
         test_batched_int16_dataset,
         test_overfit_single_batch,
         test_shared_tokenizer_and_greedy,
+        test_qat_wrappers_observers_and_clean_export,
     ]
     for fn in tests:
         fn()

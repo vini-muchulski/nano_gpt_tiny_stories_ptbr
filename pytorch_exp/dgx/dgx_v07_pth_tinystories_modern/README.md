@@ -15,11 +15,11 @@ Evoluir a arquitetura e o protocolo de treino da `v6` (`1,72M` params, `Test Acc
 
 | Componente | `v6` (baseline) | `v7` (planejada) | Justificativa |
 | :--- | :--- | :--- | :--- |
-| **Profundidade (Enc / Dec)** | `2 / 2` | **`4 / 2`** (*Deep Encoder, Shallow Decoder*) | Encoder roda 1×/frase (+2× capacidade de leitura); Decoder mantém 2 camadas (~`+2%` de latência total no ESP32-S3) |
+| **Profundidade (Enc / Dec)** | `2 / 2` | **`4 / 2`** (*Deep Encoder, Shallow Decoder*) | Encoder roda 1×/frase (+2× capacidade de leitura); Decoder mantém 2 camadas |
 | **Dimensão / Heads** | `d=128`, `H=4` (`D=32`) | **`d=128`, `H=4` (`D=32`)** | `D=32` múltiplo de 16 (PIE SIMD) e par (exigência do `RoPE`) |
 | **Normalização** | Post-LN `LayerNorm(1e-6)` | **Pre-Norm `RMSNorm(1e-6)`** + `RMSNorm` final no Enc e Dec | Sem cálculo de média (mais rápido no ESP32), controla norma dos residuais, op nativo `RMSNormalization` no ESP-DL |
 | **Posição** | PE sinusoidal aditivo | **`RoPE`** no self-attention do Enc e Dec (cross-attention sem RoPE) | Melhor generalização de comprimento (`L=64/128/512`); op `RotaryEmbedding` (ou decomposição básica) suportado no ESP-DL |
-| **FFN** | `ReLU` (`ffn=256`, 2 proj) | **`SwiGLU`** (`ffn=256`, 3 proj sem bias) | Maior expressividade por FLOP; `Swish` nativo no ESP-DL |
+| **FFN** | `ReLU` (`ffn=256`, 2 proj) | **`SwiGLU`** (`ffn=256`, 3 proj sem bias) | Maior expressividade (+50% MACs no FFN, ~`+12% a +17%` nas projeções do Decoder; `ffn=176` no Decoder empata MACs da `v6` se latência for prioridade); `Swish` nativo no ESP-DL |
 | **Estabilidade de Atenção** | Sem normalização em Q/K | **QK-Norm** (`RMSNorm(head_dim=32)` por cabeça em Q e K) | Evita explosão de logits na atenção; reduz drasticamente outliers para quantização estática (`w8a8`/`w8a16`) |
 | **Bias & Embeddings** | Com bias + 3-way tying | **Sem bias** nas projeções `Linear` + **3-way Weight Tying** (`vocab=8192`) | Elimina parâmetros redundantes e reduz faixa dinâmica |
 
@@ -39,7 +39,7 @@ Evoluir a arquitetura e o protocolo de treino da `v6` (`1,72M` params, `Test Acc
 | :--- | :--- | :--- | :--- |
 | **Otimizador** | `Adam(0.9, 0.98, 1e-9)` | **`AdamW(betas=(0.9, 0.95), eps=1e-8, weight_decay=0.01, fused=True)`** | `weight_decay=0.01` apenas em matrizes 2D; `0.0` em `RMSNorm` e `Embedding` |
 | **LR Schedule** | Noam (`warmup=2000`) | **Linear warmup (`2.000`) + Cosine Decay** (`peak_lr=1.5e-3`, `min_lr=1e-4`) | Melhor aproveitamento do orçamento de steps |
-| **Loss (treino vs. eval)** | CE padrão | **Label Smoothing `0.1` no treino**; **`0.0` na validação e teste** | Mantém `val_loss` / `test_loss` / `PPL` 100% comparáveis à `v6` |
+| **Loss (treino vs. eval)** | CE padrão | **Label Smoothing `0.05` no treino**; **`0.0` na validação e teste** | Regulariza sem penalizar PPL; mantém `val_loss` / `test_loss` comparáveis à `v6` |
 | **Dropout** | `0.1` | **`0.05`** | Mantém regularização reutilizável para corpora menores com impacto mínimo em `~964M` tokens |
 | **Grad Clipping** | `None` | **`grad_clip_norm = 1.0`** | Estabilidade com Cosine LR mais alto |
 | **Orçamento de Steps** | `200.000` | **`100.000`** (`eval_every_steps=5_000`, `patience=6`) | Cosine decay entrega o polimento final sem a cauda longa do Noam |
@@ -77,6 +77,10 @@ TensorBoard fica ativo por padrão em `checkpoints/<subdir>/tb_logs/` (`--no-ten
 ```bash
 python3 -u pytorch_exp/dgx/dgx_v07_pth_tinystories_modern/evaluate.py --gpu 1
 ```
+Imprime `10` amostras traduzidas e calcula `BLEU`/`chrF` sobre `200` amostras do teste (`--num-bleu-samples`), gravando em `results.json`.
+
+### 5. Fine-tuning QAT opcional (somente se PTQ degradar)
+Abra [`qat/qat_notebook.ipynb`](qat/qat_notebook.ipynb) (usa [`qat/qat_utils.py`](qat/qat_utils.py) com quantização simétrica potência-de-2 `ROUND_HALF_UP` alinhada ao ESP-DL, cobrindo `Embedding`, `Linear`, `SwiGLU` e `Q/K/V` da atenção, preservando as escalas EMA do melhor checkpoint e exportando `model_state_dict` limpo `strict=True`).
 
 ## 5. Próximos Passos
 

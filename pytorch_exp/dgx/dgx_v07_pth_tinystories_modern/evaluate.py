@@ -20,6 +20,7 @@ if __name__ == "__main__":
 
 import torch
 from torch.utils.data import DataLoader
+from tqdm.auto import tqdm
 
 from data import create_dataloaders, load_parallel_pairs, prepare_tokenized_data
 from engine import (
@@ -98,15 +99,21 @@ def generate_sample_translations(
     cfg: ExperimentConfig,
     device: torch.device,
     num_samples: int | None = None,
+    print_limit: int | None = None,
 ) -> list[dict[str, str]]:
-    count = num_samples if num_samples is not None else cfg.train.num_sample_translations
+    count = num_samples if num_samples is not None else max(
+        cfg.train.num_sample_translations,
+        cfg.train.num_bleu_samples,
+    )
     count = min(count, len(test_pairs))
     if count <= 0:
         return []
 
+    to_print = count if print_limit is None else min(print_limit, count)
     sampled = random.Random(cfg.train.seed).sample(list(test_pairs), count)
     outputs: list[dict[str, str]] = []
-    for index, (source, reference) in enumerate(sampled, start=1):
+    iterator = tqdm(sampled, desc=f"Traduções greedy ({count} amostras)", unit="frase") if count > 20 else sampled
+    for index, (source, reference) in enumerate(iterator, start=1):
         prediction = translate_greedy(
             model,
             source,
@@ -122,16 +129,17 @@ def generate_sample_translations(
                 "prediction": prediction,
             }
         )
-        print(f"\nEXEMPLO {index}")
-        print(f"INGLÊS\n{source}")
-        print(f"REFERÊNCIA\n{reference}")
-        print(f"PREDIÇÃO\n{prediction}")
+        if index <= to_print:
+            print(f"\nEXEMPLO {index}")
+            print(f"INGLÊS\n{source}")
+            print(f"REFERÊNCIA\n{reference}")
+            print(f"PREDIÇÃO\n{prediction}")
     return outputs
 
 
 def compute_corpus_metrics(
     samples: Sequence[dict[str, str]],
-) -> dict[str, float] | None:
+) -> dict[str, Any] | None:
     if not samples:
         return None
     try:
@@ -142,7 +150,22 @@ def compute_corpus_metrics(
     refs = [[item["reference"] for item in samples]]
     bleu = sacrebleu.corpus_bleu(hyps, refs).score
     chrf = sacrebleu.corpus_chrf(hyps, refs).score
-    return {"bleu": round(float(bleu), 2), "chrf": round(float(chrf), 2)}
+    return {
+        "num_samples": len(samples),
+        "bleu": round(float(bleu), 2),
+        "chrf": round(float(chrf), 2),
+    }
+
+
+def save_generation_metrics_to_results(
+    results_path: Path,
+    metrics: dict[str, Any] | None,
+) -> None:
+    if metrics is None or not results_path.is_file():
+        return
+    data = json.loads(results_path.read_text(encoding="utf-8"))
+    data["generation_metrics"] = metrics
+    results_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -194,7 +217,18 @@ def main(argv: list[str] | None = None) -> int:
             source_key=cfg.data.source_key,
             target_key=cfg.data.target_key,
         )
-    generate_sample_translations(model, test_pairs, tokenizer, cfg, device)
+    samples = generate_sample_translations(
+        model,
+        test_pairs,
+        tokenizer,
+        cfg,
+        device,
+        print_limit=cfg.train.num_sample_translations,
+    )
+    corpus_scores = compute_corpus_metrics(samples)
+    if corpus_scores is not None:
+        save_generation_metrics_to_results(cfg.results_path, corpus_scores)
+        print("\nMétricas de geração:", json.dumps(corpus_scores, indent=2))
     return 0
 
 

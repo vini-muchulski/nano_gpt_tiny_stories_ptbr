@@ -85,13 +85,14 @@ class TrainConfig:
     adam_beta2: float = 0.95
     adam_eps: float = 1e-8
     weight_decay: float = 0.01
-    label_smoothing: float = 0.1
+    label_smoothing: float = 0.05
     grad_clip_norm: float | None = 1.0
     mixed_precision: str = "bfloat16"
     compile_model: bool = True
     use_tensorboard: bool = True
     max_generation_length: int = 256
     num_sample_translations: int = 10
+    num_bleu_samples: int = 200
     seed: int = 42
 
 
@@ -194,6 +195,7 @@ class ExperimentConfig:
             "grad_clip_norm": self.train.grad_clip_norm,
             "mixed_precision": self.train.mixed_precision,
             "compile_model": self.train.compile_model,
+            "num_bleu_samples": self.train.num_bleu_samples,
             "seed": self.train.seed,
         }
 
@@ -248,7 +250,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--log-every", type=int, default=200)
     parser.add_argument("--patience", type=int, default=6)
     parser.add_argument("--weight-decay", type=float, default=0.01)
-    parser.add_argument("--label-smoothing", type=float, default=0.1)
+    parser.add_argument("--label-smoothing", type=float, default=0.05)
     parser.add_argument("--grad-clip-norm", type=float, default=1.0)
     parser.add_argument(
         "--precision",
@@ -263,6 +265,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--val-max-samples", type=int, default=5_000)
     parser.add_argument("--train-max-samples", type=int, default=None)
     parser.add_argument("--num-sample-translations", type=int, default=10)
+    parser.add_argument("--num-bleu-samples", type=int, default=200)
     parser.add_argument("--skip-test", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
     return parser
@@ -316,6 +319,7 @@ def config_from_args(args: argparse.Namespace) -> ExperimentConfig:
             use_tensorboard=not args.no_tensorboard,
             max_generation_length=args.max_generation_length,
             num_sample_translations=args.num_sample_translations,
+            num_bleu_samples=args.num_bleu_samples,
             seed=args.seed,
         ),
     )
