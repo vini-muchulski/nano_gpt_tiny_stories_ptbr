@@ -1,6 +1,7 @@
 [submodule "firmware/components/tflite-lib"]
 	path = firmware/components/tflite-lib
 	url = https://github.com/espressif/esp-tflite-micro.git
+	ignore = dirty
 [submodule "firmware/components/esp-nn"]
 	path = firmware/components/esp-nn
 	url = https://github.com/espressif/esp-nn.git
