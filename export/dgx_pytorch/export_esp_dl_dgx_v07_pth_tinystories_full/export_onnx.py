@@ -130,7 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tokenizer-path", type=Path, default=None)
     parser.add_argument("--seq-len", type=int, default=64)
     parser.add_argument("--mask-value", type=float, default=-20.0)
-    parser.add_argument("--opset", type=int, default=18)
+    parser.add_argument("--opset", type=int, default=23)
     parser.add_argument("--no-dynamo", action="store_true")
     parser.add_argument("--simplify", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=None)

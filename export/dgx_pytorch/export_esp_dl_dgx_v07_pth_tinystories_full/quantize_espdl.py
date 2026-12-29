@@ -146,20 +146,43 @@ def _build_synthetic_calib_samples(
     return enc_samples, dec_samples
 
 
-def _build_ppq_setting(dispatch_json: Path | None, target: str):
-    if dispatch_json is None:
+def _find_embedding_gather_ops(onnx_path: Path) -> list[str]:
+    import onnx
+
+    graph = onnx.load(str(onnx_path))
+    return [
+        node.name
+        for node in graph.graph.node
+        if node.op_type == "Gather" and "embedding" in node.name
+    ]
+
+
+def _build_ppq_setting(
+    dispatch_json: Path | None,
+    target: str,
+    onnx_path: Path | None = None,
+    quant_type: str | None = None,
+    emb_int8_in_w8a16: bool = True,
+):
+    overrides: dict[str, str] = {}
+    if emb_int8_in_w8a16 and quant_type == "w8a16" and onnx_path is not None:
+        for op_name in _find_embedding_gather_ops(onnx_path):
+            overrides[op_name] = "w8a8"
+    if dispatch_json is not None:
+        user_overrides = json.loads(dispatch_json.read_text(encoding="utf-8"))
+        if not isinstance(user_overrides, dict):
+            raise ValueError("dispatch JSON deve mapear nome_da_operacao -> quant_type")
+        overrides.update({str(k): str(v) for k, v in user_overrides.items()})
+    if not overrides:
         return None
     from esp_ppq import QuantizationSettingFactory
     from esp_ppq.api import get_target_platform
 
-    overrides = json.loads(dispatch_json.read_text(encoding="utf-8"))
-    if not isinstance(overrides, dict):
-        raise ValueError("dispatch JSON deve mapear nome_da_operacao -> quant_type")
     setting = QuantizationSettingFactory.espdl_setting()
     for op_name, op_quant in overrides.items():
         setting.dispatching_table.append(
             op_name,
-            get_target_platform(target, quant_type=str(op_quant)),
+            get_target_platform(target, quant_type=op_quant),
         )
     return setting
 
@@ -173,6 +196,7 @@ def quantize_onnx_component(
     device: str,
     export_test_values: bool,
     dispatch_json: Path | None,
+    emb_int8_in_w8a16: bool = True,
 ) -> tuple[Any, dict[str, Any]]:
     from esp_ppq.api import espdl_quantize_onnx
 
@@ -184,7 +208,13 @@ def quantize_onnx_component(
         shuffle=False,
         collate_fn=_make_collate_fn(device),
     )
-    setting = _build_ppq_setting(dispatch_json, target)
+    setting = _build_ppq_setting(
+        dispatch_json,
+        target,
+        onnx_path=onnx_path,
+        quant_type=quant_type,
+        emb_int8_in_w8a16=emb_int8_in_w8a16,
+    )
 
     espdl_path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as temp_dir:
@@ -234,6 +264,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--synthetic-calib", action="store_true")
     parser.add_argument("--encoder-dispatch-json", type=Path, default=None)
     parser.add_argument("--decoder-dispatch-json", type=Path, default=None)
+    parser.add_argument("--keep-emb-int16", action="store_true")
     parser.add_argument("--no-test-values", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
     return parser
@@ -303,6 +334,7 @@ def main(argv: list[str] | None = None) -> int:
             device=args.device,
             export_test_values=export_test_values,
             dispatch_json=args.encoder_dispatch_json,
+            emb_int8_in_w8a16=not args.keep_emb_int16,
         )
         _, dec_meta = quantize_onnx_component(
             dec_onnx,
@@ -313,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
             device=args.device,
             export_test_values=export_test_values,
             dispatch_json=args.decoder_dispatch_json,
+            emb_int8_in_w8a16=not args.keep_emb_int16,
         )
         total_kb = round((enc_meta["size_bytes"] + dec_meta["size_bytes"]) / 1024.0, 2)
         variants[mode] = {

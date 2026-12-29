@@ -223,6 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dataset-dir", type=Path, default=None)
     parser.add_argument("--encoder-dispatch-json", type=Path, default=None)
     parser.add_argument("--decoder-dispatch-json", type=Path, default=None)
+    parser.add_argument("--keep-emb-int16", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
     return parser
 
@@ -308,6 +309,7 @@ def main(argv: list[str] | None = None) -> int:
                 device=args.device,
                 export_test_values=False,
                 dispatch_json=args.encoder_dispatch_json,
+                emb_int8_in_w8a16=not args.keep_emb_int16,
             )
             dec_graph, dec_meta = quantize_onnx_component(
                 dec_onnx,
@@ -318,6 +320,7 @@ def main(argv: list[str] | None = None) -> int:
                 device=args.device,
                 export_test_values=False,
                 dispatch_json=args.decoder_dispatch_json,
+                emb_int8_in_w8a16=not args.keep_emb_int16,
             )
             ppq_enc, ppq_dec = _make_ppq_runners(enc_graph, dec_graph, device=args.device)
             tf_res = evaluate_teacher_forced(ppq_enc, ppq_dec, tf_pairs, tokenizer, seq_len, mask_value)
