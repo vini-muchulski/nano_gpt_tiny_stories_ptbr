@@ -81,6 +81,7 @@ class TrainConfig:
     grad_clip_norm: float | None = None
     mixed_precision: str = "bfloat16"
     compile_model: bool = True
+    use_tensorboard: bool = True
     max_generation_length: int = 256
     num_sample_translations: int = 10
     seed: int = 42
@@ -147,6 +148,10 @@ class ExperimentConfig:
     @property
     def plot_path(self) -> Path:
         return self.checkpoint_dir / "training_curves.png"
+
+    @property
+    def tensorboard_dir(self) -> Path:
+        return self.checkpoint_dir / "tb_logs"
 
     @property
     def results_path(self) -> Path:
@@ -226,6 +231,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default="bfloat16",
     )
     parser.add_argument("--no-compile", action="store_true")
+    parser.add_argument("--no-tensorboard", action="store_true")
     parser.add_argument("--num-workers", type=int, default=4)
 
     parser.add_argument("--val-max-samples", type=int, default=5_000)
@@ -272,6 +278,7 @@ def config_from_args(args: argparse.Namespace) -> ExperimentConfig:
             grad_clip_norm=args.grad_clip_norm,
             mixed_precision=args.precision,
             compile_model=not args.no_compile,
+            use_tensorboard=not args.no_tensorboard,
             max_generation_length=args.max_generation_length,
             num_sample_translations=args.num_sample_translations,
             seed=args.seed,

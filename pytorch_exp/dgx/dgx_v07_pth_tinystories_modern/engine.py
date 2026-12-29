@@ -364,6 +364,13 @@ def train_model(
     padding_id = cfg.model.padding_id
     steps_ran = start_step
 
+    tb_writer = None
+    if cfg.train.use_tensorboard:
+        from torch.utils.tensorboard import SummaryWriter
+
+        cfg.tensorboard_dir.mkdir(parents=True, exist_ok=True)
+        tb_writer = SummaryWriter(log_dir=str(cfg.tensorboard_dir))
+
     train_model_fn.train()
     session_started_at = time.perf_counter()
     window_started_at = session_started_at
@@ -377,120 +384,134 @@ def train_model(
         unit="step",
     )
 
-    for step in progress:
-        source_inputs, targets = next(train_iter)
-        source_inputs = source_inputs.to(device, non_blocking=non_blocking)
-        targets = targets.to(device, non_blocking=non_blocking)
-        decoder_inputs = targets[:, :-1]
-        expected_outputs = targets[:, 1:]
+    try:
+        for step in progress:
+            source_inputs, targets = next(train_iter)
+            source_inputs = source_inputs.to(device, non_blocking=non_blocking)
+            targets = targets.to(device, non_blocking=non_blocking)
+            decoder_inputs = targets[:, :-1]
+            expected_outputs = targets[:, 1:]
 
-        optimizer.zero_grad(set_to_none=True)
-        with torch.amp.autocast(
-            device_type=device.type,
-            dtype=torch.bfloat16,
-            enabled=use_bf16,
-        ):
-            logits = train_model_fn(source_inputs, decoder_inputs)
-            loss, loss_sum, correct, token_count = masked_loss_stats(
-                expected_outputs,
-                logits,
-                padding_id=padding_id,
-            )
+            optimizer.zero_grad(set_to_none=True)
+            with torch.amp.autocast(
+                device_type=device.type,
+                dtype=torch.bfloat16,
+                enabled=use_bf16,
+            ):
+                logits = train_model_fn(source_inputs, decoder_inputs)
+                loss, loss_sum, correct, token_count = masked_loss_stats(
+                    expected_outputs,
+                    logits,
+                    padding_id=padding_id,
+                )
 
-        loss.backward()
-        if cfg.train.grad_clip_norm is not None:
-            torch.nn.utils.clip_grad_norm_(
-                unwrap_model(train_model_fn).parameters(),
-                cfg.train.grad_clip_norm,
-            )
-        optimizer.step()
-        scheduler.step()
+            loss.backward()
+            if cfg.train.grad_clip_norm is not None:
+                torch.nn.utils.clip_grad_norm_(
+                    unwrap_model(train_model_fn).parameters(),
+                    cfg.train.grad_clip_norm,
+                )
+            optimizer.step()
+            scheduler.step()
 
-        train_metrics.update(loss_sum, correct, token_count)
-        window_steps_done += 1
-        steps_ran = step
+            train_metrics.update(loss_sum, correct, token_count)
+            window_steps_done += 1
+            steps_ran = step
 
-        if step % cfg.train.log_every_steps == 0 or step == cfg.train.max_steps:
-            t_loss, t_acc, _ = train_metrics.compute()
-            progress.set_postfix(loss=f"{t_loss:.4f}", acc=f"{t_acc:.4f}")
+            if step % cfg.train.log_every_steps == 0 or step == cfg.train.max_steps:
+                t_loss, t_acc, _ = train_metrics.compute()
+                progress.set_postfix(loss=f"{t_loss:.4f}", acc=f"{t_acc:.4f}")
+                if tb_writer is not None:
+                    tb_writer.add_scalar("train/loss", t_loss, step)
+                    tb_writer.add_scalar("train/accuracy", t_acc, step)
+                    tb_writer.add_scalar("train/lr", float(scheduler.get_last_lr()[0]), step)
 
-        if step % cfg.train.eval_every_steps == 0 or step == cfg.train.max_steps:
-            current_train_loss, current_train_acc, _ = train_metrics.compute()
-            current_val_loss, current_val_acc, _ = evaluate_loader(
-                model,
-                val_loader,
-                device=device,
-                use_bf16=use_bf16,
-                padding_id=padding_id,
-            )
-            train_model_fn.train()
+            if step % cfg.train.eval_every_steps == 0 or step == cfg.train.max_steps:
+                current_train_loss, current_train_acc, _ = train_metrics.compute()
+                current_val_loss, current_val_acc, _ = evaluate_loader(
+                    model,
+                    val_loader,
+                    device=device,
+                    use_bf16=use_bf16,
+                    padding_id=padding_id,
+                )
+                train_model_fn.train()
 
-            current_lr = float(scheduler.get_last_lr()[0])
-            window_duration = time.perf_counter() - window_started_at
-            steps_per_sec = window_steps_done / max(window_duration, 1e-6)
-            eta_seconds = (cfg.train.max_steps - step) / max(steps_per_sec, 1e-6)
+                current_lr = float(scheduler.get_last_lr()[0])
+                window_duration = time.perf_counter() - window_started_at
+                steps_per_sec = window_steps_done / max(window_duration, 1e-6)
+                eta_seconds = (cfg.train.max_steps - step) / max(steps_per_sec, 1e-6)
 
-            saved_best = False
-            if current_val_loss < best_validation_loss:
-                best_validation_loss = current_val_loss
-                best_step = step
-                evals_without_improvement = 0
-                save_best_weights(
-                    cfg.best_weights_path,
+                if tb_writer is not None:
+                    tb_writer.add_scalar("val/loss", current_val_loss, step)
+                    tb_writer.add_scalar("val/accuracy", current_val_acc, step)
+                    tb_writer.add_scalar("perf/steps_per_sec", steps_per_sec, step)
+                    tb_writer.flush()
+
+                saved_best = False
+                if current_val_loss < best_validation_loss:
+                    best_validation_loss = current_val_loss
+                    best_step = step
+                    evals_without_improvement = 0
+                    save_best_weights(
+                        cfg.best_weights_path,
+                        train_model_fn,
+                        step=step,
+                        best_validation_loss=best_validation_loss,
+                    )
+                    saved_best = True
+                else:
+                    evals_without_improvement += 1
+
+                save_checkpoint(
+                    cfg.latest_checkpoint_path,
                     train_model_fn,
+                    optimizer=optimizer,
+                    scheduler=scheduler,
                     step=step,
+                    best_step=best_step,
                     best_validation_loss=best_validation_loss,
+                    evals_without_improvement=evals_without_improvement,
                 )
-                saved_best = True
-            else:
-                evals_without_improvement += 1
 
-            save_checkpoint(
-                cfg.latest_checkpoint_path,
-                train_model_fn,
-                optimizer=optimizer,
-                scheduler=scheduler,
-                step=step,
-                best_step=best_step,
-                best_validation_loss=best_validation_loss,
-                evals_without_improvement=evals_without_improvement,
-            )
+                entry = {
+                    "step": step,
+                    "lr": current_lr,
+                    "train_loss": current_train_loss,
+                    "train_accuracy": current_train_acc,
+                    "validation_loss": current_val_loss,
+                    "validation_accuracy": current_val_acc,
+                    "window_seconds": round(window_duration, 2),
+                    "saved_best": saved_best,
+                }
+                append_history_entry(cfg.history_path, entry)
 
-            entry = {
-                "step": step,
-                "lr": current_lr,
-                "train_loss": current_train_loss,
-                "train_accuracy": current_train_acc,
-                "validation_loss": current_val_loss,
-                "validation_accuracy": current_val_acc,
-                "window_seconds": round(window_duration, 2),
-                "saved_best": saved_best,
-            }
-            append_history_entry(cfg.history_path, entry)
-
-            epochs_equiv = step / max(train_batch_count, 1)
-            print(
-                f"Step {step:>7,}/{cfg.train.max_steps:,} ({epochs_equiv:5.2f} ép) | "
-                f"lr={current_lr:.6f} | "
-                f"train_loss={current_train_loss:.4f} | "
-                f"train_acc={current_train_acc:.4f} | "
-                f"val_loss={current_val_loss:.4f} | "
-                f"val_acc={current_val_acc:.4f} | "
-                f"tempo={window_duration:.1f}s ({steps_per_sec:.1f} step/s, ETA {format_duration(eta_seconds)}) | "
-                f"best={'SIM' if saved_best else 'nao'}"
-            )
-
-            train_metrics.reset()
-            window_started_at = time.perf_counter()
-            window_steps_done = 0
-
-            if evals_without_improvement >= cfg.train.early_stopping_patience:
+                epochs_equiv = step / max(train_batch_count, 1)
                 print(
-                    f"Early stopping no step {step:,}: "
-                    f"{cfg.train.early_stopping_patience} avaliações sem melhora "
-                    f"(melhor step: {best_step:,})."
+                    f"Step {step:>7,}/{cfg.train.max_steps:,} ({epochs_equiv:5.2f} ép) | "
+                    f"lr={current_lr:.6f} | "
+                    f"train_loss={current_train_loss:.4f} | "
+                    f"train_acc={current_train_acc:.4f} | "
+                    f"val_loss={current_val_loss:.4f} | "
+                    f"val_acc={current_val_acc:.4f} | "
+                    f"tempo={window_duration:.1f}s ({steps_per_sec:.1f} step/s, ETA {format_duration(eta_seconds)}) | "
+                    f"best={'SIM' if saved_best else 'nao'}"
                 )
-                break
+
+                train_metrics.reset()
+                window_started_at = time.perf_counter()
+                window_steps_done = 0
+
+                if evals_without_improvement >= cfg.train.early_stopping_patience:
+                    print(
+                        f"Early stopping no step {step:,}: "
+                        f"{cfg.train.early_stopping_patience} avaliações sem melhora "
+                        f"(melhor step: {best_step:,})."
+                    )
+                    break
+    finally:
+        if tb_writer is not None:
+            tb_writer.close()
 
     total_seconds = time.perf_counter() - session_started_at
     history = load_history(cfg.history_path)

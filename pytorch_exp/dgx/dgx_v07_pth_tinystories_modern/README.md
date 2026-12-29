@@ -36,8 +36,9 @@ Abra `training_notebook.ipynb`, ajuste `CUDA_VISIBLE_DEVICES` na célula 1 confo
 
 ### 3. Treinamento via CLI (DGX ou local)
 ```bash
-python3 -u pytorch_exp/dgx/dgx_v06_pth_tinystories/train.py --gpu 1
+python3 -u pytorch_exp/dgx/dgx_v07_pth_tinystories_modern/train.py --gpu 1
 ```
+TensorBoard fica ativo por padrão em `checkpoints/<subdir>/tb_logs/` (para desativar, passe `--no-tensorboard` na CLI ou `use_tensorboard=False` em `TrainConfig`).
 
 ### 4. Reavaliação standalone do `best_model.pt`
 ```bash
