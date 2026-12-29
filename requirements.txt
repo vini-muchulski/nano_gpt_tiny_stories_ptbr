@@ -1,0 +1,43 @@
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+numpy>=2
+tqdm
+ipywidgets
+torch==2.10.0
+huggingface-hub
+tokenizers<1.0.0
+pyarrow
+sacrebleu
+torchvision
+kernels
+setuptools
+typing-extensions>=4.13
+datasets
+tiktoken
+sentencepiece
+torchsummary
+torchinfo
+torchmetrics
+pycocotools
+timm
+einops
+onnx
+onnxruntime
+onnxscript
+segmentation-models-pytorch
+roboflow
+albumentations
+opencv-python
+tensorboard
+
+# Export PyTorch -> TFLite (litert_torch) + deps compatíveis com numpy 2
+# jax (dependência do litert-torch) exige numpy>=2; pacotes com extensões C
+# precisam de versões compiladas contra numpy 2 para não quebrar em runtime
+litert-torch
+torchao
+matplotlib>=3.9
+scikit-learn>=1.5
+scipy>=1.13
+pandas>=2.2.2
+numexpr>=2.10
+bottleneck>=1.4

@@ -7,7 +7,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from config import ModelConfig
-from pytorch_exp.dgx.dgx_v06_pth_tinystories.tokenizer import SubwordTokenizer
+from tokenizer import SubwordTokenizer
 
 
 def _build_sinusoidal_table(max_len: int, d_model: int, device: torch.device) -> torch.Tensor:

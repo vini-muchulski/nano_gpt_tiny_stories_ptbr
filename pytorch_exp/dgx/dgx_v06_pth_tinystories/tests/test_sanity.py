@@ -13,7 +13,7 @@ import torch
 from config import ExperimentConfig, ModelConfig
 from engine import create_optimizer_and_scheduler, noam_lr_factor, set_global_seeds
 from model import Transformer, masked_loss_stats, translate_greedy
-from pytorch_exp.dgx.dgx_v06_pth_tinystories.tokenizer import SubwordTokenizer
+from tokenizer import SubwordTokenizer
 
 
 def test_parameter_count_and_weight_tying() -> None:

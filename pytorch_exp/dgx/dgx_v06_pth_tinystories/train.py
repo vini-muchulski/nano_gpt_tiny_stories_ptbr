@@ -26,7 +26,7 @@ from engine import (
 )
 from evaluate import evaluate_test_and_save_results, generate_sample_translations
 from model import Transformer
-from pytorch_exp.dgx.dgx_v06_pth_tinystories.tokenizer import SubwordTokenizer
+from tokenizer import SubwordTokenizer
 
 
 def print_environment_summary(

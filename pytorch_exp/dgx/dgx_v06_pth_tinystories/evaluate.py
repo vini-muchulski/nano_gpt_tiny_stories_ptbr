@@ -29,7 +29,7 @@ from engine import (
     set_global_seeds,
 )
 from model import Transformer, translate_greedy
-from pytorch_exp.dgx.dgx_v06_pth_tinystories.tokenizer import SubwordTokenizer
+from tokenizer import SubwordTokenizer
 
 
 def evaluate_test_and_save_results(

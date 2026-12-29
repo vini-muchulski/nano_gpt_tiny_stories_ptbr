@@ -11,7 +11,7 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 
 from config import ExperimentConfig
-from pytorch_exp.dgx.dgx_v06_pth_tinystories.tokenizer import SubwordTokenizer, file_sha256
+from tokenizer import SubwordTokenizer, file_sha256
 
 
 def _resolve_dataset_files(path: str | Path | Sequence[str | Path]) -> list[Path]:
