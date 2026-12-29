@@ -261,9 +261,21 @@ class ParallelTokenDataset(Dataset):
         return int(len(self.source_tokens))
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
-        src = np.asarray(self.source_tokens[index], dtype=np.int64)
-        tgt = np.asarray(self.target_tokens[index], dtype=np.int64)
+        src = np.array(self.source_tokens[index], copy=True)
+        tgt = np.array(self.target_tokens[index], copy=True)
         return torch.from_numpy(src), torch.from_numpy(tgt)
+
+    def __getitems__(self, indices: list[int]) -> tuple[torch.Tensor, torch.Tensor]:
+        idx = np.asarray(indices, dtype=np.int64)
+        src = np.ascontiguousarray(self.source_tokens[idx])
+        tgt = np.ascontiguousarray(self.target_tokens[idx])
+        return torch.from_numpy(src), torch.from_numpy(tgt)
+
+
+def _passthrough_collate(
+    batch: tuple[torch.Tensor, torch.Tensor],
+) -> tuple[torch.Tensor, torch.Tensor]:
+    return batch
 
 
 @dataclass
@@ -455,6 +467,7 @@ def create_dataloaders(
         num_workers=num_workers,
         pin_memory=pin_memory,
         persistent_workers=persistent_workers,
+        collate_fn=_passthrough_collate,
         generator=generator,
     )
     val_loader = DataLoader(
@@ -464,6 +477,7 @@ def create_dataloaders(
         drop_last=False,
         num_workers=num_workers,
         pin_memory=pin_memory,
+        collate_fn=_passthrough_collate,
     )
     test_loader = DataLoader(
         test_ds,
@@ -472,6 +486,7 @@ def create_dataloaders(
         drop_last=False,
         num_workers=num_workers,
         pin_memory=pin_memory,
+        collate_fn=_passthrough_collate,
     )
 
     batch_counts = {

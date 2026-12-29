@@ -39,10 +39,21 @@ def print_environment_summary(
     print(f"tokenizers:  {version('tokenizers')}")
     print(f"Device:      {device} ({gpu_name})")
     print(f"Precision:   {'bfloat16' if use_bf16 else 'float32'} | torch.compile: {cfg.train.compile_model and device.type == 'cuda'}")
+    print(
+        f"Modelo:      {cfg.model.num_encoder_layers}E/{cfg.model.num_decoder_layers}D | "
+        f"d={cfg.model.d_model} | H={cfg.model.num_heads} | SwiGLU={cfg.model.ffn_units} | "
+        f"QK-Norm={cfg.model.use_qk_norm} | dropout={cfg.model.dropout_rate}"
+    )
+    print(
+        f"Otimização:  AdamW(wd={cfg.train.weight_decay}) | "
+        f"Cosine({cfg.train.peak_lr:.1e}->{cfg.train.min_lr:.1e}, warmup={cfg.train.warmup_steps}, max={cfg.train.max_steps:,}) | "
+        f"label_smoothing={cfg.train.label_smoothing} | grad_clip={cfg.train.grad_clip_norm}"
+    )
     print(f"Dataset:     {cfg.dataset_dir}")
     print(f"Cache:       {cfg.cache_dir} (ativo={cfg.data.use_cache})")
     print(f"Tokenizer:   {cfg.tokenizer_path}")
     print(f"Checkpoints: {cfg.checkpoint_dir}")
+    print(f"TensorBoard: {cfg.tensorboard_dir} (ativo={cfg.train.use_tensorboard})")
 
 
 def run_experiment(

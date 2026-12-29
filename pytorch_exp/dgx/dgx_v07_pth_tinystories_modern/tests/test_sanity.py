@@ -8,49 +8,106 @@ EXPERIMENT_DIR = Path(__file__).resolve().parent.parent
 if str(EXPERIMENT_DIR) not in sys.path:
     sys.path.append(str(EXPERIMENT_DIR))
 
+import numpy as np
 import torch
+import torch.nn as nn
 
 from config import ExperimentConfig, ModelConfig
-from engine import create_optimizer_and_scheduler, noam_lr_factor, set_global_seeds
-from model import Transformer, masked_loss_stats, translate_greedy
+from data import ParallelTokenDataset, _passthrough_collate
+from engine import (
+    build_optimizer_param_groups,
+    cosine_warmup_lr,
+    create_optimizer_and_scheduler,
+    set_global_seeds,
+)
+from model import RMSNorm, RotaryEmbedding, Transformer, masked_loss_stats, translate_greedy
 from tokenizer import SubwordTokenizer
 
 
-def test_parameter_count_and_weight_tying() -> None:
+def test_parameter_count_weight_tying_and_bias_free() -> None:
     cfg = ModelConfig(
         vocab_size=8192,
         d_model=128,
-        num_layers=2,
+        num_encoder_layers=4,
+        num_decoder_layers=2,
         ffn_units=256,
         num_heads=4,
-        dropout_rate=0.1,
+        dropout_rate=0.05,
+        norm_eps=1e-6,
+        rope_theta=10000.0,
+        use_qk_norm=True,
         padding_id=0,
         tie_weights=True,
     )
     model = Transformer(cfg)
-    assert model.count_parameters() == 1_719_296, f"Esperado 1.719.296, obtido {model.count_parameters()}"
+    assert model.count_parameters() == 2_165_248, (
+        f"Esperado 2.165.248, obtido {model.count_parameters()}"
+    )
     assert model.shared_embedding is not None
     assert model.encoder.embedding is model.shared_embedding
     assert model.decoder.embedding is model.shared_embedding
     assert model.output_projection.weight is model.shared_embedding.weight
+    assert len(model.encoder.encoder_layers) == 4
+    assert len(model.decoder.decoder_layers) == 2
+
+    for module in model.modules():
+        if isinstance(module, nn.Linear):
+            assert module.bias is None, "Projeções Linear devem ser sem bias"
 
 
-def test_initial_loss_scale() -> None:
+def test_rope_preserves_norm_and_relative_dot() -> None:
     set_global_seeds(42)
-    cfg = ModelConfig(vocab_size=8192, d_model=128, num_layers=2, ffn_units=256, num_heads=4)
+    rope = RotaryEmbedding(head_dim=32, max_len=64, theta=10000.0)
+    q = torch.randn(2, 4, 16, 32)
+    k = torch.randn(2, 4, 16, 32)
+    q_rot = rope(q)
+    k_rot = rope(k)
+    assert torch.allclose(q.norm(dim=-1), q_rot.norm(dim=-1), atol=1e-5)
+
+    same_vec_q = torch.randn(1, 1, 1, 32).expand(1, 1, 10, 32).contiguous()
+    same_vec_k = torch.randn(1, 1, 1, 32).expand(1, 1, 10, 32).contiguous()
+    rq = rope(same_vec_q)
+    rk = rope(same_vec_k)
+    dot_2_5 = (rq[0, 0, 2] * rk[0, 0, 5]).sum()
+    dot_6_9 = (rq[0, 0, 6] * rk[0, 0, 9]).sum()
+    assert torch.allclose(dot_2_5, dot_6_9, atol=1e-5)
+
+
+def test_initial_loss_scale_and_label_smoothing() -> None:
+    set_global_seeds(42)
+    cfg = ModelConfig(
+        vocab_size=8192,
+        d_model=128,
+        num_encoder_layers=4,
+        num_decoder_layers=2,
+        ffn_units=256,
+        num_heads=4,
+    )
     model = Transformer(cfg).eval()
     src = torch.randint(4, 100, (2, 16), dtype=torch.long)
     tgt = torch.randint(4, 100, (2, 17), dtype=torch.long)
     with torch.no_grad():
         logits = model(src, tgt[:, :-1])
-        loss, _, _, _ = masked_loss_stats(tgt[:, 1:], logits, padding_id=0)
+        loss_clean, _, _, _ = masked_loss_stats(tgt[:, 1:], logits, padding_id=0, label_smoothing=0.0)
+        loss_smooth, _, _, _ = masked_loss_stats(tgt[:, 1:], logits, padding_id=0, label_smoothing=0.1)
     expected = math.log(8192)
-    assert abs(float(loss.item()) - expected) < 1.5, f"Loss inicial inesperada: {loss.item():.4f}"
+    assert abs(float(loss_clean.item()) - expected) < 1.5, (
+        f"Loss inicial inesperada: {loss_clean.item():.4f}"
+    )
+    assert torch.isfinite(loss_smooth)
 
 
 def test_causal_and_padding_masks() -> None:
     set_global_seeds(42)
-    cfg = ModelConfig(vocab_size=64, d_model=32, num_layers=2, ffn_units=64, num_heads=4, dropout_rate=0.0)
+    cfg = ModelConfig(
+        vocab_size=64,
+        d_model=32,
+        num_encoder_layers=2,
+        num_decoder_layers=2,
+        ffn_units=64,
+        num_heads=4,
+        dropout_rate=0.0,
+    )
     model = Transformer(cfg).eval()
 
     src_a = torch.tensor([[2, 10, 11, 3, 0, 0]], dtype=torch.long)
@@ -73,15 +130,43 @@ def test_causal_and_padding_masks() -> None:
     assert torch.allclose(out_a[:, :4, :], out_b, atol=1e-5)
 
 
-def test_noam_schedule_matches_tf() -> None:
-    d_model = 128
-    warmup = 2000
-    lr0 = noam_lr_factor(0, d_model, warmup)
-    lr_peak = noam_lr_factor(warmup - 1, d_model, warmup)
-    expected_lr0 = (d_model ** -0.5) * (1.0 * (warmup ** -1.5))
-    expected_peak = (d_model ** -0.5) * (warmup ** -0.5)
-    assert math.isclose(lr0, expected_lr0, rel_tol=1e-9)
-    assert math.isclose(lr_peak, expected_peak, rel_tol=1e-9)
+def test_cosine_schedule_and_weight_decay_groups() -> None:
+    peak = 1.5e-3
+    min_lr = 1e-4
+    warmup = 2_000
+    max_steps = 100_000
+
+    assert math.isclose(cosine_warmup_lr(0, warmup, max_steps, peak, min_lr), peak / warmup, rel_tol=1e-9)
+    assert math.isclose(cosine_warmup_lr(warmup - 1, warmup, max_steps, peak, min_lr), peak, rel_tol=1e-9)
+    mid_step = warmup + (max_steps - warmup) // 2 - 1
+    assert math.isclose(
+        cosine_warmup_lr(mid_step, warmup, max_steps, peak, min_lr),
+        0.5 * (peak + min_lr),
+        rel_tol=1e-4,
+    )
+    assert math.isclose(cosine_warmup_lr(max_steps - 1, warmup, max_steps, peak, min_lr), min_lr, rel_tol=1e-9)
+
+    model = Transformer(ModelConfig(vocab_size=64, d_model=32, num_encoder_layers=2, num_decoder_layers=1, ffn_units=64, num_heads=4))
+    groups = build_optimizer_param_groups(model, weight_decay=0.01)
+    assert len(groups) == 2
+    decay_ids = {id(p) for p in groups[0]["params"]}
+    no_decay_ids = {id(p) for p in groups[1]["params"]}
+    assert id(model.shared_embedding.weight) in no_decay_ids
+    assert id(model.shared_embedding.weight) not in decay_ids
+    for module in model.modules():
+        if isinstance(module, RMSNorm):
+            assert id(module.weight) in no_decay_ids
+
+
+def test_batched_int16_dataset() -> None:
+    src = np.arange(32, dtype=np.int16).reshape(4, 8)
+    tgt = np.arange(32, 64, dtype=np.int16).reshape(4, 8)
+    ds = ParallelTokenDataset(src, tgt)
+    batch_src, batch_tgt = _passthrough_collate(ds.__getitems__([2, 0]))
+    assert batch_src.dtype == torch.int16 and batch_tgt.dtype == torch.int16
+    assert tuple(batch_src.shape) == (2, 8)
+    assert torch.equal(batch_src[0], torch.from_numpy(src[2]))
+    assert torch.equal(batch_tgt[1], torch.from_numpy(tgt[0]))
 
 
 def test_overfit_single_batch() -> None:
@@ -90,7 +175,8 @@ def test_overfit_single_batch() -> None:
         model=ModelConfig(
             vocab_size=64,
             d_model=32,
-            num_layers=2,
+            num_encoder_layers=2,
+            num_decoder_layers=1,
             ffn_units=64,
             num_heads=4,
             dropout_rate=0.0,
@@ -98,7 +184,11 @@ def test_overfit_single_batch() -> None:
             max_target_length=16,
         )
     )
-    exp_cfg.train.warmup_steps = 10
+    exp_cfg.train.warmup_steps = 5
+    exp_cfg.train.max_steps = 40
+    exp_cfg.train.peak_lr = 5e-3
+    exp_cfg.train.min_lr = 5e-4
+    exp_cfg.train.label_smoothing = 0.0
     model = Transformer(exp_cfg.model)
     optimizer, scheduler = create_optimizer_and_scheduler(model, exp_cfg)
 
@@ -113,6 +203,7 @@ def test_overfit_single_batch() -> None:
         loss, _, _, _ = masked_loss_stats(tgt[:, 1:], logits, padding_id=0)
         assert torch.isfinite(loss), "Loss NaN/Inf durante overfit"
         loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         scheduler.step()
         val = float(loss.item())
@@ -134,17 +225,28 @@ def test_shared_tokenizer_and_greedy() -> None:
     assert ids[0] == tok.start_id and ids[-1] == tok.end_id
     assert tok.decode(ids) == sample
 
-    model = Transformer(ModelConfig(vocab_size=tok.vocab_size, d_model=32, num_layers=1, ffn_units=64, num_heads=2))
+    model = Transformer(
+        ModelConfig(
+            vocab_size=tok.vocab_size,
+            d_model=32,
+            num_encoder_layers=2,
+            num_decoder_layers=1,
+            ffn_units=64,
+            num_heads=2,
+        )
+    )
     out = translate_greedy(model, sample, tok, max_source_length=32, max_target_length=8, device=torch.device("cpu"))
     assert isinstance(out, str)
 
 
 def run_all() -> None:
     tests = [
-        test_parameter_count_and_weight_tying,
-        test_initial_loss_scale,
+        test_parameter_count_weight_tying_and_bias_free,
+        test_rope_preserves_norm_and_relative_dot,
+        test_initial_loss_scale_and_label_smoothing,
         test_causal_and_padding_masks,
-        test_noam_schedule_matches_tf,
+        test_cosine_schedule_and_weight_decay_groups,
+        test_batched_int16_dataset,
         test_overfit_single_batch,
         test_shared_tokenizer_and_greedy,
     ]

@@ -19,7 +19,7 @@ def apply_gpu_from_argv(argv: list[str] | None = None) -> None:
             return
 
 
-EXPERIMENT_NAME = "dgx_v06_pth_tinystories"
+EXPERIMENT_NAME = "dgx_v07_pth_tinystories_modern"
 DATA_MARKER = Path("dataset/raw/TinyStories-pt-BR/data")
 SHARED_TOKENIZER_REL = Path("tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json")
 
@@ -44,10 +44,14 @@ def find_experiment_dir(start: str | Path | None = None) -> Path:
 class ModelConfig:
     vocab_size: int = 8192
     d_model: int = 128
-    num_layers: int = 2
+    num_encoder_layers: int = 4
+    num_decoder_layers: int = 2
     ffn_units: int = 256
     num_heads: int = 4
-    dropout_rate: float = 0.1
+    dropout_rate: float = 0.05
+    norm_eps: float = 1e-6
+    rope_theta: float = 10000.0
+    use_qk_norm: bool = True
     padding_id: int = 0
     tie_weights: bool = True
     max_source_length: int = 512
@@ -70,15 +74,19 @@ class DataConfig:
 class TrainConfig:
     batch_size: int = 128
     eval_batch_size: int = 256
+    peak_lr: float = 1.5e-3
+    min_lr: float = 1e-4
     warmup_steps: int = 2_000
-    max_steps: int = 200_000
+    max_steps: int = 100_000
     eval_every_steps: int = 5_000
     log_every_steps: int = 200
     early_stopping_patience: int = 6
     adam_beta1: float = 0.9
-    adam_beta2: float = 0.98
-    adam_eps: float = 1e-9
-    grad_clip_norm: float | None = None
+    adam_beta2: float = 0.95
+    adam_eps: float = 1e-8
+    weight_decay: float = 0.01
+    label_smoothing: float = 0.1
+    grad_clip_norm: float | None = 1.0
     mixed_precision: str = "bfloat16"
     compile_model: bool = True
     use_tensorboard: bool = True
@@ -90,7 +98,7 @@ class TrainConfig:
 @dataclass
 class ExperimentConfig:
     experiment_name: str = EXPERIMENT_NAME
-    checkpoint_subdir: str = "transformer_2M_d128_bpe8k_tied_b128_bf16"
+    checkpoint_subdir: str = "transformer_2M_4e2d_d128_rmsnorm_rope_swiglu_qknorm_b128_bf16"
     gpu_id: str | None = None
     model: ModelConfig = field(default_factory=ModelConfig)
     data: DataConfig = field(default_factory=DataConfig)
@@ -161,19 +169,29 @@ class ExperimentConfig:
     def to_results_config(self) -> dict[str, Any]:
         return {
             "d_model": self.model.d_model,
-            "num_layers": self.model.num_layers,
+            "num_encoder_layers": self.model.num_encoder_layers,
+            "num_decoder_layers": self.model.num_decoder_layers,
             "ffn_units": self.model.ffn_units,
             "num_heads": self.model.num_heads,
             "vocab_size": self.model.vocab_size,
+            "dropout_rate": self.model.dropout_rate,
+            "norm_eps": self.model.norm_eps,
+            "rope_theta": self.model.rope_theta,
+            "use_qk_norm": self.model.use_qk_norm,
             "tie_weights": self.model.tie_weights,
             "max_source_length": self.model.max_source_length,
             "max_target_length": self.model.max_target_length,
             "batch_size": self.train.batch_size,
             "eval_batch_size": self.train.eval_batch_size,
+            "peak_lr": self.train.peak_lr,
+            "min_lr": self.train.min_lr,
             "warmup_steps": self.train.warmup_steps,
             "max_steps": self.train.max_steps,
             "eval_every_steps": self.train.eval_every_steps,
             "early_stopping_patience": self.train.early_stopping_patience,
+            "weight_decay": self.train.weight_decay,
+            "label_smoothing": self.train.label_smoothing,
+            "grad_clip_norm": self.train.grad_clip_norm,
             "mixed_precision": self.train.mixed_precision,
             "compile_model": self.train.compile_model,
             "seed": self.train.seed,
@@ -196,7 +214,7 @@ class ExperimentConfig:
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Treino PyTorch do Transformer TinyStories EN-PTBR (paridade dgx_06)."
+        description="Treino PyTorch do Transformer Moderno TinyStories EN-PTBR (v07)."
     )
     parser.add_argument("--experiment-name", type=str, default=EXPERIMENT_NAME)
     parser.add_argument("--gpu", type=str, default=None)
@@ -207,10 +225,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-cache", action="store_true")
 
     parser.add_argument("--d-model", type=int, default=128)
-    parser.add_argument("--num-layers", type=int, default=2)
+    parser.add_argument("--num-encoder-layers", type=int, default=4)
+    parser.add_argument("--num-decoder-layers", type=int, default=2)
     parser.add_argument("--ffn-units", type=int, default=256)
     parser.add_argument("--num-heads", type=int, default=4)
-    parser.add_argument("--dropout-rate", type=float, default=0.1)
+    parser.add_argument("--dropout-rate", type=float, default=0.05)
+    parser.add_argument("--norm-eps", type=float, default=1e-6)
+    parser.add_argument("--rope-theta", type=float, default=10000.0)
+    parser.add_argument("--no-qk-norm", action="store_true")
     parser.add_argument("--no-tie-weights", action="store_true")
     parser.add_argument("--max-source-length", type=int, default=512)
     parser.add_argument("--max-target-length", type=int, default=512)
@@ -218,12 +240,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--eval-batch-size", type=int, default=256)
+    parser.add_argument("--peak-lr", type=float, default=1.5e-3)
+    parser.add_argument("--min-lr", type=float, default=1e-4)
     parser.add_argument("--warmup-steps", type=int, default=2_000)
-    parser.add_argument("--max-steps", type=int, default=200_000)
+    parser.add_argument("--max-steps", type=int, default=100_000)
     parser.add_argument("--eval-every", type=int, default=5_000)
     parser.add_argument("--log-every", type=int, default=200)
     parser.add_argument("--patience", type=int, default=6)
-    parser.add_argument("--grad-clip-norm", type=float, default=None)
+    parser.add_argument("--weight-decay", type=float, default=0.01)
+    parser.add_argument("--label-smoothing", type=float, default=0.1)
+    parser.add_argument("--grad-clip-norm", type=float, default=1.0)
     parser.add_argument(
         "--precision",
         type=str,
@@ -244,6 +270,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def config_from_args(args: argparse.Namespace) -> ExperimentConfig:
     train_max = None if args.train_max_samples in (None, 0) else args.train_max_samples
+    grad_clip = None if args.grad_clip_norm is not None and args.grad_clip_norm <= 0 else args.grad_clip_norm
     cfg = ExperimentConfig(
         experiment_name=args.experiment_name,
         gpu_id=args.gpu,
@@ -253,10 +280,14 @@ def config_from_args(args: argparse.Namespace) -> ExperimentConfig:
         output_dir=args.output_dir,
         model=ModelConfig(
             d_model=args.d_model,
-            num_layers=args.num_layers,
+            num_encoder_layers=args.num_encoder_layers,
+            num_decoder_layers=args.num_decoder_layers,
             ffn_units=args.ffn_units,
             num_heads=args.num_heads,
             dropout_rate=args.dropout_rate,
+            norm_eps=args.norm_eps,
+            rope_theta=args.rope_theta,
+            use_qk_norm=not args.no_qk_norm,
             tie_weights=not args.no_tie_weights,
             max_source_length=args.max_source_length,
             max_target_length=args.max_target_length,
@@ -270,12 +301,16 @@ def config_from_args(args: argparse.Namespace) -> ExperimentConfig:
         train=TrainConfig(
             batch_size=args.batch_size,
             eval_batch_size=args.eval_batch_size,
+            peak_lr=args.peak_lr,
+            min_lr=args.min_lr,
             warmup_steps=args.warmup_steps,
             max_steps=args.max_steps,
             eval_every_steps=args.eval_every,
             log_every_steps=args.log_every,
             early_stopping_patience=args.patience,
-            grad_clip_norm=args.grad_clip_norm,
+            weight_decay=args.weight_decay,
+            label_smoothing=args.label_smoothing,
+            grad_clip_norm=grad_clip,
             mixed_precision=args.precision,
             compile_model=not args.no_compile,
             use_tensorboard=not args.no_tensorboard,

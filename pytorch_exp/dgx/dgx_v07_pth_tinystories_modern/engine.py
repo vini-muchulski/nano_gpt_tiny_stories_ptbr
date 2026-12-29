@@ -15,7 +15,7 @@ from torch.utils.data import DataLoader
 from tqdm.auto import tqdm
 
 from config import ExperimentConfig, ModelConfig
-from model import Transformer, masked_loss_stats
+from model import RMSNorm, Transformer, masked_loss_stats
 
 
 def set_global_seeds(seed: int) -> None:
@@ -34,26 +34,79 @@ def resolve_device_and_amp(cfg: ExperimentConfig) -> tuple[torch.device, bool]:
     return torch.device("cpu"), False
 
 
-def noam_lr_factor(step: int, d_model: int, warmup_steps: int) -> float:
-    s = float(step + 1)
-    return (float(d_model) ** -0.5) * min(s ** -0.5, s * (float(warmup_steps) ** -1.5))
+def cosine_warmup_lr(
+    step: int,
+    warmup_steps: int,
+    max_steps: int,
+    peak_lr: float,
+    min_lr: float,
+) -> float:
+    s = step + 1
+    if warmup_steps > 0 and s <= warmup_steps:
+        return peak_lr * (float(s) / float(warmup_steps))
+    if s >= max_steps:
+        return min_lr
+    decay_steps = max(max_steps - warmup_steps, 1)
+    progress = float(s - warmup_steps) / float(decay_steps)
+    cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+    return min_lr + (peak_lr - min_lr) * cosine
+
+
+def build_optimizer_param_groups(
+    model: nn.Module,
+    weight_decay: float,
+) -> list[dict[str, Any]]:
+    no_decay_ids = {
+        id(param)
+        for module in model.modules()
+        if isinstance(module, (nn.Embedding, RMSNorm, nn.LayerNorm))
+        for param in module.parameters(recurse=False)
+    }
+    decay_params: list[nn.Parameter] = []
+    no_decay_params: list[nn.Parameter] = []
+    for param in model.parameters():
+        if not param.requires_grad:
+            continue
+        if param.ndim < 2 or id(param) in no_decay_ids:
+            no_decay_params.append(param)
+        else:
+            decay_params.append(param)
+
+    groups: list[dict[str, Any]] = []
+    if decay_params:
+        groups.append({"params": decay_params, "weight_decay": weight_decay})
+    if no_decay_params:
+        groups.append({"params": no_decay_params, "weight_decay": 0.0})
+    return groups
 
 
 def create_optimizer_and_scheduler(
     model: nn.Module,
     cfg: ExperimentConfig,
-) -> tuple[torch.optim.Adam, torch.optim.lr_scheduler.LambdaLR]:
-    optimizer = torch.optim.Adam(
-        model.parameters(),
+) -> tuple[torch.optim.AdamW, torch.optim.lr_scheduler.LambdaLR]:
+    param_groups = build_optimizer_param_groups(model, cfg.train.weight_decay)
+    first_param = next(model.parameters(), None)
+    use_fused = first_param is not None and first_param.device.type == "cuda"
+    optimizer = torch.optim.AdamW(
+        param_groups,
         lr=1.0,
         betas=(cfg.train.adam_beta1, cfg.train.adam_beta2),
         eps=cfg.train.adam_eps,
+        fused=use_fused,
     )
-    d_model = cfg.model.d_model
     warmup_steps = cfg.train.warmup_steps
+    max_steps = cfg.train.max_steps
+    peak_lr = cfg.train.peak_lr
+    min_lr = cfg.train.min_lr
     scheduler = torch.optim.lr_scheduler.LambdaLR(
         optimizer,
-        lr_lambda=lambda step: noam_lr_factor(step, d_model, warmup_steps),
+        lr_lambda=lambda step: cosine_warmup_lr(
+            step,
+            warmup_steps=warmup_steps,
+            max_steps=max_steps,
+            peak_lr=peak_lr,
+            min_lr=min_lr,
+        ),
     )
     return optimizer, scheduler
 
@@ -61,6 +114,28 @@ def create_optimizer_and_scheduler(
 def unwrap_model(model: nn.Module) -> Transformer:
     raw = getattr(model, "_orig_mod", model)
     return raw
+
+
+class CompiledTrainStep(nn.Module):
+    def __init__(self, model: Transformer, padding_id: int, label_smoothing: float):
+        super().__init__()
+        self.model = model
+        self.padding_id = padding_id
+        self.label_smoothing = label_smoothing
+
+    def forward(
+        self,
+        source_inputs: torch.Tensor,
+        decoder_inputs: torch.Tensor,
+        expected_outputs: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        logits = self.model(source_inputs, decoder_inputs)
+        return masked_loss_stats(
+            expected_outputs,
+            logits,
+            padding_id=self.padding_id,
+            label_smoothing=self.label_smoothing,
+        )
 
 
 class RunningTokenMetrics:
@@ -284,8 +359,8 @@ def evaluate_loader(
     non_blocking = device.type == "cuda"
     try:
         for batch_idx, (source_inputs, targets) in enumerate(iterator, start=1):
-            source_inputs = source_inputs.to(device, non_blocking=non_blocking)
-            targets = targets.to(device, non_blocking=non_blocking)
+            source_inputs = source_inputs.to(device, non_blocking=non_blocking).long()
+            targets = targets.to(device, non_blocking=non_blocking).long()
             decoder_inputs = targets[:, :-1]
             expected_outputs = targets[:, 1:]
             with torch.amp.autocast(
@@ -298,6 +373,7 @@ def evaluate_loader(
                 expected_outputs,
                 logits,
                 padding_id=padding_id,
+                label_smoothing=0.0,
             )
             metrics.update(loss_sum, correct, token_count)
             if desc is not None and (batch_idx % 25 == 0 or batch_idx == total_batches):
@@ -316,7 +392,7 @@ def _infinite_loader(loader: DataLoader):
 
 
 def train_model(
-    model: nn.Module,
+    model: Transformer,
     train_loader: DataLoader,
     val_loader: DataLoader,
     cfg: ExperimentConfig,
@@ -349,9 +425,15 @@ def train_model(
     else:
         print("Nenhum checkpoint encontrado; iniciando do zero.")
 
-    train_model_fn: nn.Module = model
+    padding_id = cfg.model.padding_id
+    train_step_module: nn.Module = CompiledTrainStep(
+        model,
+        padding_id=padding_id,
+        label_smoothing=cfg.train.label_smoothing,
+    )
+    train_step_fn: nn.Module = train_step_module
     if cfg.train.compile_model and device.type == "cuda":
-        train_model_fn = torch.compile(model)
+        train_step_fn = torch.compile(train_step_module)
 
     print(
         f"Próximo step: {start_step + 1:,} / {cfg.train.max_steps:,} "
@@ -361,7 +443,6 @@ def train_model(
     train_metrics = RunningTokenMetrics(device)
     train_iter = _infinite_loader(train_loader)
     non_blocking = device.type == "cuda"
-    padding_id = cfg.model.padding_id
     steps_ran = start_step
 
     tb_writer = None
@@ -371,7 +452,7 @@ def train_model(
         cfg.tensorboard_dir.mkdir(parents=True, exist_ok=True)
         tb_writer = SummaryWriter(log_dir=str(cfg.tensorboard_dir))
 
-    train_model_fn.train()
+    model.train()
     session_started_at = time.perf_counter()
     window_started_at = session_started_at
     window_steps_done = 0
@@ -387,8 +468,8 @@ def train_model(
     try:
         for step in progress:
             source_inputs, targets = next(train_iter)
-            source_inputs = source_inputs.to(device, non_blocking=non_blocking)
-            targets = targets.to(device, non_blocking=non_blocking)
+            source_inputs = source_inputs.to(device, non_blocking=non_blocking).long()
+            targets = targets.to(device, non_blocking=non_blocking).long()
             decoder_inputs = targets[:, :-1]
             expected_outputs = targets[:, 1:]
 
@@ -398,17 +479,16 @@ def train_model(
                 dtype=torch.bfloat16,
                 enabled=use_bf16,
             ):
-                logits = train_model_fn(source_inputs, decoder_inputs)
-                loss, loss_sum, correct, token_count = masked_loss_stats(
+                loss, loss_sum, correct, token_count = train_step_fn(
+                    source_inputs,
+                    decoder_inputs,
                     expected_outputs,
-                    logits,
-                    padding_id=padding_id,
                 )
 
             loss.backward()
             if cfg.train.grad_clip_norm is not None:
                 torch.nn.utils.clip_grad_norm_(
-                    unwrap_model(train_model_fn).parameters(),
+                    model.parameters(),
                     cfg.train.grad_clip_norm,
                 )
             optimizer.step()
@@ -435,7 +515,7 @@ def train_model(
                     use_bf16=use_bf16,
                     padding_id=padding_id,
                 )
-                train_model_fn.train()
+                model.train()
 
                 current_lr = float(scheduler.get_last_lr()[0])
                 window_duration = time.perf_counter() - window_started_at
@@ -455,7 +535,7 @@ def train_model(
                     evals_without_improvement = 0
                     save_best_weights(
                         cfg.best_weights_path,
-                        train_model_fn,
+                        model,
                         step=step,
                         best_validation_loss=best_validation_loss,
                     )
@@ -465,7 +545,7 @@ def train_model(
 
                 save_checkpoint(
                     cfg.latest_checkpoint_path,
-                    train_model_fn,
+                    model,
                     optimizer=optimizer,
                     scheduler=scheduler,
                     step=step,

@@ -1,6 +1,6 @@
 # DGX v07 Modern (PyTorch) — Plano de Implementação (Transformer TinyStories EN→PT-BR)
 
-> **Status:** Planejamento — código atual na pasta ainda é a cópia base da `v6` (`dgx_v06_pth_tinystories`) com TensorBoard ativo. As alterações abaixo serão implementadas após validação final do plano e teste piloto ONNX → ESP-DL.
+> **Status:** Implementado — pronto para `tests/test_sanity.py`, teste piloto ONNX → ESP-DL e treino na H100.
 
 ## Objetivo
 
@@ -57,18 +57,30 @@ Evoluir a arquitetura e o protocolo de treino da `v6` (`1,72M` params, `Test Acc
 
 ---
 
-## 4. Plano de Execução por Etapas
+## 4. Execução
 
-1. **Hiperparâmetros fechados:** `dropout_rate=0.05`, `QK-Norm` per-head (`RMSNorm(head_dim=32)`) em self-attention e cross-attention.
-2. **Atualizar módulos em `dgx_v07_pth_tinystories_modern/`:**
-   - `config.py`: `num_encoder_layers=4`, `num_decoder_layers=2`, `peak_lr`, `min_lr`, `weight_decay`, `label_smoothing`, `grad_clip_norm=1.0`, `max_steps=100_000`, `EXPERIMENT_NAME="dgx_v07_pth_tinystories_modern"`.
-   - `model.py`: `RMSNorm`, `RotaryEmbedding` (RoPE), `SwiGLU`, `QK-Norm`, Pre-Norm Encoder/Decoder assimétricos, SDPA otimizado, `masked_loss_stats(..., label_smoothing=...)`.
-   - `data.py`: `__getitems__` + transferência `int16`.
-   - `engine.py`: `AdamW` com grupos de `weight_decay` + `fused=True`, Linear Warmup + Cosine Decay, `label_smoothing` apenas no treino, `forward + loss` compilados.
-   - `tests/test_sanity.py`: atualizar testes para `2.165.248` params, 3-way tying, `RoPE`, `RMSNorm`, `SwiGLU`, `QK-Norm`, Cosine LR e overfit de 1 batch.
-   - `training_notebook.ipynb`: sincronizar configuração `v7`.
-3. **Validação pré-treino (CPU + Piloto ESP-DL):**
-   - Rodar `tests/test_sanity.py`.
-   - Criar/adaptar exportação piloto ONNX → ESP-PPQ → ESP-DL (`--pilot`, pesos aleatórios) para confirmar 100% de compatibilidade dos 73 operadores do ESP-DL antes de treinar na H100.
-4. **Treino no DGX H100 (`100k` steps):** acompanhar via TensorBoard e comparar `val_loss`, `test_loss`, `test_accuracy`, `BLEU` e `chrF` contra `dgx_06`.
-5. **Exportação e Quantização ESP-DL (`w8a16` e `w8a8`):** avaliar queda de `BLEU`/`chrF` e medir tamanho/arena finais para embarque no ESP32-S3.
+### 1. Sanity check pré-treino (CPU, `< 5s`)
+```bash
+python3 pytorch_exp/dgx/dgx_v07_pth_tinystories_modern/tests/test_sanity.py
+```
+
+### 2. Treinamento via Jupyter (DGX)
+Abra `training_notebook.ipynb`, ajuste `CUDA_VISIBLE_DEVICES` na célula 1 conforme `nvidia-smi` e execute as células em ordem.
+
+### 3. Treinamento via CLI (DGX ou local)
+```bash
+python3 -u pytorch_exp/dgx/dgx_v07_pth_tinystories_modern/train.py --gpu 1
+```
+TensorBoard fica ativo por padrão em `checkpoints/<subdir>/tb_logs/` (`--no-tensorboard` para desativar).
+
+### 4. Reavaliação standalone do `best_model.pt`
+```bash
+python3 -u pytorch_exp/dgx/dgx_v07_pth_tinystories_modern/evaluate.py --gpu 1
+```
+
+## 5. Próximos Passos
+
+1. Rodar `tests/test_sanity.py` no ambiente PyTorch.
+2. Validar exportação piloto ONNX → ESP-PPQ → ESP-DL (`--pilot`) para confirmar compatibilidade de `RMSNorm`, `RoPE`, `SwiGLU` e `QK-Norm` antes do treino longo.
+3. Treinar no DGX H100 (`100k` steps) acompanhando pelo TensorBoard e comparar `val_loss`, `test_loss`, `test_accuracy`, `BLEU` e `chrF` contra `dgx_06`.
+4. Exportar e quantizar para ESP-DL (`w8a16` e `w8a8`) para embarque no ESP32-S3.
