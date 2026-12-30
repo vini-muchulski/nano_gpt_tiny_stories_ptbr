@@ -2,23 +2,31 @@ import argparse
 import json
 import os
 from pathlib import Path
+import sys
 import urllib.request
 
 import numpy as np
+import onnxruntime as ort
 from tokenizers import Tokenizer
 
-try:
-    from ai_edge_litert.interpreter import Interpreter, OpResolverType
-except ImportError:
-    try:
-        from tflite_runtime.interpreter import Interpreter, OpResolverType
-    except ImportError:
-        from tensorflow.lite.python.interpreter import Interpreter, OpResolverType
-
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR.parent / "data"
+FIRMWARE_DIR = BASE_DIR.parent
+REPO_ROOT = FIRMWARE_DIR.parents[2]
+DEFAULT_ONNX_DIR = (
+    REPO_ROOT
+    / "export"
+    / "dgx_pytorch"
+    / "export_esp_dl_dgx_v08_kvcache"
+    / "artifacts_espdl"
+    / "len64_qat_w8a8"
+)
+EXPORT_SCRIPT_DIR = REPO_ROOT / "export" / "dgx_pytorch" / "export_esp_dl_dgx_v08_kvcache"
 
 SEQ_LEN = 64
+PAST_SEQ_LEN = SEQ_LEN - 1
+NUM_DECODER_LAYERS = 2
+NUM_KV_HEADS = 2
+HEAD_DEPTH = 32
 PAD_ID = 0
 START_ID = 2
 END_ID = 3
@@ -31,12 +39,20 @@ DEFAULT_SENTENCES = [
     "It started to rain, so they ran back inside the house.",
 ]
 
-
-def fnv1a32(data: bytes) -> str:
-    h = 2166136261
-    for b in data:
-        h = ((h ^ b) * 16777619) & 0xFFFFFFFF
-    return f"{h:08x}"
+DECODER_INPUT_NAMES = [
+    "token_id",
+    "step_idx",
+    "self_attn_bias",
+    "cross_attn_bias",
+    "past_self_k_0",
+    "past_self_v_0",
+    "cross_k_0",
+    "cross_v_0",
+    "past_self_k_1",
+    "past_self_v_1",
+    "cross_k_1",
+    "cross_v_1",
+]
 
 
 def http_post_json(url: str, payload: dict, timeout: int = 120) -> dict:
@@ -51,48 +67,148 @@ def http_post_json(url: str, payload: dict, timeout: int = 120) -> dict:
         return json.loads(response.read().decode("utf-8"))
 
 
-def encode_sentence(tok_en: Tokenizer, text: str) -> list[int]:
-    ids = [START_ID, *tok_en.encode(text).ids, END_ID]
+def encode_sentence(tok: Tokenizer, text: str) -> list[int]:
+    ids = [START_ID, *tok.encode(text).ids, END_ID]
     if len(ids) > SEQ_LEN:
         ids = ids[:SEQ_LEN]
         ids[-1] = END_ID
     return ids
 
 
-def run_pc_tflite(enc_runner, dec_runner, tok_pt: Tokenizer, src_ids: list[int], max_tokens: int) -> dict:
-    src_arr = np.full((1, SEQ_LEN), PAD_ID, dtype=np.int32)
-    src_arr[0, :len(src_ids)] = src_ids
-    bias = ((src_arr[0] == PAD_ID).astype(np.float32) * np.float32(MASK_VALUE))[None, None, None, :]
-
-    enc_out = np.ascontiguousarray(
-        next(iter(enc_runner(source_ids=src_arr, encoder_attn_bias=bias).values())),
-        dtype=np.float32,
+def run_pc_onnx_fp32(
+    enc_sess: ort.InferenceSession,
+    dec_sess: ort.InferenceSession,
+    tok: Tokenizer,
+    src_ids: list[int],
+    max_tokens: int,
+) -> dict:
+    src_arr = np.full((1, SEQ_LEN), PAD_ID, dtype=np.int64)
+    src_arr[0, : len(src_ids)] = src_ids
+    cross_bias = ((src_arr[0] == PAD_ID).astype(np.float32) * np.float32(MASK_VALUE)).reshape(
+        1, 1, 1, SEQ_LEN
     )
-    enc_hash = fnv1a32(enc_out.tobytes())
 
-    dec_buf = np.full((1, SEQ_LEN), PAD_ID, dtype=np.int32)
-    dec_buf[0, 0] = START_ID
-    target_ids = []
+    cross_kv = enc_sess.run(
+        None,
+        {"source_ids": src_arr, "encoder_attn_bias": cross_bias},
+    )
+    past_self_kv = [
+        np.zeros((1, NUM_KV_HEADS, PAST_SEQ_LEN, HEAD_DEPTH), dtype=np.float32)
+        for _ in range(NUM_DECODER_LAYERS * 2)
+    ]
+
+    self_bias = np.full((1, 1, 1, SEQ_LEN), MASK_VALUE, dtype=np.float32)
+    self_bias[0, 0, 0, SEQ_LEN - 1] = 0.0
+
+    current_token = START_ID
+    target_ids: list[int] = []
     steps_limit = max(1, min(SEQ_LEN - 1, max_tokens))
 
     for step in range(steps_limit):
-        logits = next(iter(dec_runner(
-            decoder_ids=dec_buf,
-            encoder_outputs=enc_out,
-            cross_attn_bias=bias,
-            step_idx=np.array([step], dtype=np.int32),
-        ).values()))[0]
-        next_id = int(np.argmax(logits))
+        if step > 0:
+            self_bias[0, 0, 0, step - 1] = 0.0
+        inputs = [
+            np.array([[current_token]], dtype=np.int64),
+            np.array([step], dtype=np.int64),
+            self_bias,
+            cross_bias,
+            past_self_kv[0],
+            past_self_kv[1],
+            cross_kv[0],
+            cross_kv[1],
+            past_self_kv[2],
+            past_self_kv[3],
+            cross_kv[2],
+            cross_kv[3],
+        ]
+        feed = dict(zip(DECODER_INPUT_NAMES, inputs))
+        outs = dec_sess.run(None, feed)
+        next_id = int(np.argmax(outs[0][0]))
         if next_id == END_ID:
             break
+        if step < PAST_SEQ_LEN:
+            for idx in range(NUM_DECODER_LAYERS * 2):
+                past_self_kv[idx][:, :, step : step + 1, :] = outs[1 + idx]
         target_ids.append(next_id)
-        dec_buf[0, step + 1] = next_id
+        current_token = next_id
 
     return {
-        "enc_output_fnv1a": enc_hash,
         "target_ids": target_ids,
-        "translation": tok_pt.decode(target_ids, skip_special_tokens=True),
+        "translation": tok.decode(target_ids, skip_special_tokens=True),
     }
+
+
+def build_ppq_runner(onnx_dir: Path, mode: str, tok_path: Path):
+    if str(EXPORT_SCRIPT_DIR) not in sys.path:
+        sys.path.append(str(EXPORT_SCRIPT_DIR))
+    from tempfile import TemporaryDirectory
+
+    from data_utils import ExportTokenizer, load_calibration_and_test_pairs, resolve_dataset_dir
+    from evaluate_espdl import _make_ppq_runners, translate_greedy_runner
+    from quantize_espdl import _build_calib_samples_from_pairs, quantize_onnx_component
+
+    enc_onnx = onnx_dir / "encoder.onnx"
+    dec_onnx = onnx_dir / "decoder.onnx"
+    dataset_dir = resolve_dataset_dir(None, EXPORT_SCRIPT_DIR)
+    exp_tok = ExportTokenizer(tok_path)
+    calib_pairs, _ = load_calibration_and_test_pairs(
+        dataset_dir, num_calib_samples=128, num_test_samples=1, seed=42
+    )
+    enc_calib, dec_calib = _build_calib_samples_from_pairs(
+        calib_pairs,
+        tokenizer=exp_tok,
+        enc_onnx_path=enc_onnx,
+        dec_onnx_path=dec_onnx,
+        seq_len=SEQ_LEN,
+        mask_value=MASK_VALUE,
+        num_decoder_layers=NUM_DECODER_LAYERS,
+        num_kv_heads=NUM_KV_HEADS,
+        head_depth=HEAD_DEPTH,
+        decoder_steps_per_sample=2,
+        max_decoder_steps=256,
+        seed=42,
+    )
+    with TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        enc_graph, _ = quantize_onnx_component(
+            enc_onnx,
+            tmp_path / f"enc_{mode}.espdl",
+            enc_calib,
+            target="esp32s3",
+            quant_type=mode,
+            device="cpu",
+            export_test_values=False,
+            dispatch_json=None,
+            emb_int8_in_w8a16=True,
+        )
+        dec_graph, _ = quantize_onnx_component(
+            dec_onnx,
+            tmp_path / f"dec_{mode}.espdl",
+            dec_calib,
+            target="esp32s3",
+            quant_type=mode,
+            device="cpu",
+            export_test_values=False,
+            dispatch_json=None,
+            emb_int8_in_w8a16=True,
+        )
+    run_enc, run_dec = _make_ppq_runners(enc_graph, dec_graph, device="cpu")
+
+    def run_text(text: str) -> dict:
+        translation, target_ids = translate_greedy_runner(
+            run_enc,
+            run_dec,
+            text,
+            exp_tok,
+            SEQ_LEN,
+            MASK_VALUE,
+            NUM_DECODER_LAYERS,
+            NUM_KV_HEADS,
+            HEAD_DEPTH,
+        )
+        return {"target_ids": target_ids, "translation": translation}
+
+    return run_text
 
 
 def first_diff_index(a: list[int], b: list[int]) -> int | None:
@@ -107,34 +223,46 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ip", default=os.environ.get("ESP32_IP", "192.168.10.12"))
     parser.add_argument("--max-tokens", type=int, default=63)
+    parser.add_argument("--onnx-dir", type=Path, default=DEFAULT_ONNX_DIR)
+    parser.add_argument("--mode", choices=("onnx_fp32", "w8a8", "w8a16"), default="onnx_fp32")
+    parser.add_argument("--runtime-mode", choices=("multi", "auto", "single"), default=None)
     parser.add_argument("sentences", nargs="*")
     args = parser.parse_args()
 
-    tok = Tokenizer.from_file(str(DATA_DIR / "tokenizer.json"))
+    tok_path = FIRMWARE_DIR / "data" / "tokenizer.json"
+    tok = Tokenizer.from_file(str(tok_path))
 
-    enc_interp = Interpreter(
-        model_path=str(DATA_DIR / "enc_dyn8.tflite"),
-        experimental_op_resolver_type=OpResolverType.BUILTIN_REF,
-    )
-    enc_interp.allocate_tensors()
-    enc_runner = enc_interp.get_signature_runner("serving_default")
-
-    dec_interp = Interpreter(
-        model_path=str(DATA_DIR / "dec_dyn8.tflite"),
-        experimental_op_resolver_type=OpResolverType.BUILTIN_REF,
-    )
-    dec_interp.allocate_tensors()
-    dec_runner = dec_interp.get_signature_runner("serving_default")
+    if args.mode == "onnx_fp32":
+        enc_sess = ort.InferenceSession(
+            str(args.onnx_dir / "encoder.onnx"), providers=["CPUExecutionProvider"]
+        )
+        dec_sess = ort.InferenceSession(
+            str(args.onnx_dir / "decoder.onnx"), providers=["CPUExecutionProvider"]
+        )
+        pc_runner = None
+    else:
+        enc_sess = None
+        dec_sess = None
+        pc_runner = build_ppq_runner(args.onnx_dir, args.mode, tok_path)
 
     base_url = f"http://{args.ip}"
     sentences = args.sentences if args.sentences else DEFAULT_SENTENCES
 
     for text in sentences:
         pc_src = encode_sentence(tok, text)
-        pc = run_pc_tflite(enc_runner, dec_runner, tok, pc_src, args.max_tokens)
+        if args.mode == "onnx_fp32":
+            pc = run_pc_onnx_fp32(enc_sess, dec_sess, tok, pc_src, args.max_tokens)
+        else:
+            pc = pc_runner(text)
 
-        esp_txt = http_post_json(f"{base_url}/translate", {"text": text, "max_new_tokens": args.max_tokens})
-        esp_ids = http_post_json(f"{base_url}/translate_ids", {"source_ids": pc_src, "max_new_tokens": args.max_tokens})
+        req_txt = {"text": text, "max_new_tokens": args.max_tokens}
+        req_ids = {"source_ids": pc_src, "max_new_tokens": args.max_tokens}
+        if args.runtime_mode is not None:
+            req_txt["runtime_mode"] = args.runtime_mode
+            req_ids["runtime_mode"] = args.runtime_mode
+
+        esp_txt = http_post_json(f"{base_url}/translate", req_txt)
+        esp_ids = http_post_json(f"{base_url}/translate_ids", req_ids)
 
         if not esp_txt.get("success"):
             raise RuntimeError(f"/translate erro: {esp_txt.get('error_message')}")
@@ -142,17 +270,16 @@ def main():
             raise RuntimeError(f"/translate_ids erro: {esp_ids.get('error_message')}")
 
         src_match = esp_txt["source_ids"] == pc_src
-        enc_match = esp_ids["enc_output_fnv1a"] == pc["enc_output_fnv1a"]
         tgt_match = esp_ids["target_ids"] == pc["target_ids"]
         diff_step = first_diff_index(pc["target_ids"], esp_ids["target_ids"])
 
         print("\n============================================================")
         print(f"EN: {text}")
+        print(f"Ref PC mode: {args.mode} | ESP runtime_mode: {esp_ids.get('runtime_mode')}")
         print(f"source_ids match (/translate vs PC): {src_match}")
         if not src_match:
             print(f"  PC : {pc_src}")
             print(f"  ESP: {esp_txt['source_ids']}")
-        print(f"enc_output_fnv1a match (/translate_ids vs PC): {enc_match} (PC={pc['enc_output_fnv1a']} ESP={esp_ids['enc_output_fnv1a']})")
         print(f"target_ids match (/translate_ids vs PC): {tgt_match}")
         if diff_step is not None:
             pc_id = pc["target_ids"][diff_step] if diff_step < len(pc["target_ids"]) else END_ID

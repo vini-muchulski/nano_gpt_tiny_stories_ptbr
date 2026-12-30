@@ -1,18 +1,21 @@
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <new>
+#include <string>
+#include <vector>
 
 #include "bpe_tokenizer.h"
 #include "cJSON.h"
+#include "dl_model_base.hpp"
 #include "esp_event.h"
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_littlefs.h"
 #include "esp_netif.h"
-#include "esp_nn_multicore.h"
+#include "esp_partition.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -20,64 +23,101 @@
 #include "freertos/task.h"
 #include "nvs_flash.h"
 
-#include "tensorflow/lite/micro/micro_interpreter.h"
-#include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
-#include "tensorflow/lite/micro/schema/schema_generated.h"
-
 const char *ssid = "internet_Vini";
 const char *password = "diversao";
 const int serverPort = 80;
 
-constexpr const char *kAppName = "TinyStories EN-PT dgx_06 Dynamic INT8";
+constexpr const char *kAppName = "TinyStories EN-PT v08 ESP-DL KV-Cache";
 constexpr const char *kMountPath = "/littlefs";
-constexpr const char *kEncoderModelPath = "/littlefs/enc_dyn8.tflite";
-constexpr const char *kDecoderModelPath = "/littlefs/dec_dyn8.tflite";
 constexpr const char *kTokenizerPath = "/littlefs/tokenizer.json";
+constexpr const char *kEncoderPartition = "enc_mod";
+constexpr const char *kDecoderPartition = "dec_mod";
 
 constexpr int kSeqLen = 64;
+constexpr int kPastSeqLen = kSeqLen - 1;
 constexpr int kDModel = 128;
+constexpr int kNumDecoderLayers = 2;
+constexpr int kNumKvHeads = 2;
+constexpr int kHeadDepth = 32;
 constexpr int kVocabSize = 8192;
+constexpr int kKvTensorCount = kNumDecoderLayers * 2;
+constexpr size_t kCrossKvElements =
+    static_cast<size_t>(kNumKvHeads) * kSeqLen * kHeadDepth;
+constexpr size_t kPastSelfKvElements =
+    static_cast<size_t>(kNumKvHeads) * kPastSeqLen * kHeadDepth;
+
 constexpr int32_t kPadId = 0;
 constexpr int32_t kStartId = 2;
 constexpr int32_t kEndId = 3;
 constexpr float kMaskValue = -20.0f;
 constexpr float kDefaultRepetitionPenalty = 1.0f;
 
-constexpr size_t kEncoderArenaSize = 512 * 1024;
-constexpr size_t kDecoderArenaSize = 768 * 1024;
+constexpr bool kParamCopyToPsram = true;
+constexpr bool kRunSelfTestOnBoot = true;
+constexpr dl::runtime_mode_t kDefaultRuntimeMode = dl::RUNTIME_MODE_MULTI_CORE;
+
 constexpr size_t kMaxRequestBytes = 4096;
 constexpr size_t kMaxTranslationBytes = 1024;
 
+constexpr const char *kCrossKvNames[kKvTensorCount] = {
+    "cross_k_0",
+    "cross_v_0",
+    "cross_k_1",
+    "cross_v_1",
+};
+
+constexpr const char *kPastSelfKvNames[kKvTensorCount] = {
+    "past_self_k_0",
+    "past_self_v_0",
+    "past_self_k_1",
+    "past_self_v_1",
+};
+
+constexpr const char *kNewSelfKvNames[kKvTensorCount] = {
+    "new_self_k_0",
+    "new_self_v_0",
+    "new_self_k_1",
+    "new_self_v_1",
+};
+
 struct EncoderTensors
 {
-  TfLiteTensor *source_ids;
-  TfLiteTensor *attn_bias;
-  TfLiteTensor *outputs;
+  dl::TensorBase *source_ids;
+  dl::TensorBase *attn_bias;
+  dl::TensorBase *cross_kv[kKvTensorCount];
 };
 
 struct DecoderTensors
 {
-  TfLiteTensor *decoder_ids;
-  TfLiteTensor *cross_attn_bias;
-  TfLiteTensor *encoder_outputs;
-  TfLiteTensor *step_idx;
-  TfLiteTensor *logits;
+  dl::TensorBase *token_id;
+  dl::TensorBase *step_idx;
+  dl::TensorBase *self_attn_bias;
+  dl::TensorBase *cross_attn_bias;
+  dl::TensorBase *past_self_kv[kKvTensorCount];
+  dl::TensorBase *cross_kv[kKvTensorCount];
+  dl::TensorBase *logits;
+  dl::TensorBase *new_self_kv[kKvTensorCount];
+};
+
+struct KvCacheBuffers
+{
+  uint8_t *cross_kv[kKvTensorCount];
+  size_t cross_kv_bytes[kKvTensorCount];
+  uint8_t *past_self_kv[kKvTensorCount];
+  size_t past_self_kv_bytes[kKvTensorCount];
 };
 
 struct AppContext
 {
-  uint8_t *enc_model_buf;
-  uint8_t *dec_model_buf;
-  uint8_t *enc_arena;
-  uint8_t *dec_arena;
-  size_t enc_model_bytes;
-  size_t dec_model_bytes;
-  size_t enc_arena_used;
-  size_t dec_arena_used;
-  tflite::MicroInterpreter *enc_interp;
-  tflite::MicroInterpreter *dec_interp;
+  dl::Model *enc_model;
+  dl::Model *dec_model;
+  size_t enc_partition_bytes;
+  size_t dec_partition_bytes;
+  bool enc_self_test_ok;
+  bool dec_self_test_ok;
   EncoderTensors enc_tensors;
   DecoderTensors dec_tensors;
+  KvCacheBuffers kv_bufs;
   BpeTokenizer tokenizer;
   bool initialized;
 };
@@ -93,6 +133,7 @@ struct TranslationResult
   bool stopped_by_eos = false;
   char translation[kMaxTranslationBytes] = {0};
   uint32_t enc_output_hash = 0;
+  const char *runtime_mode_name = "multi";
   int64_t tokenize_us = 0;
   int64_t encoder_us = 0;
   int64_t decoder_us = 0;
@@ -103,16 +144,12 @@ struct TranslationResult
 };
 
 static AppContext app_ctx = {};
-static tflite::MicroMutableOpResolver<13> op_resolver;
-static bool op_resolver_ready = false;
 static EventGroupHandle_t s_wifi_event_group;
-
-alignas(tflite::MicroInterpreter) static uint8_t g_enc_interp_storage[sizeof(tflite::MicroInterpreter)];
-alignas(tflite::MicroInterpreter) static uint8_t g_dec_interp_storage[sizeof(tflite::MicroInterpreter)];
 
 static char g_req_buf[kMaxRequestBytes + 1];
 static char g_escaped_text[kMaxTranslationBytes * 6 + 1];
 static char g_resp_buf[kMaxTranslationBytes * 6 + 2048];
+static float g_logits_f32[kVocabSize];
 static TranslationResult g_result;
 
 #define WIFI_CONNECTED_BIT BIT0
@@ -135,17 +172,131 @@ static void set_error(TranslationResult &result, const char *msg)
   result.success = false;
 }
 
-static void *allocate_psram(size_t size)
+static size_t dtype_byte_size(dl::dtype_t dtype)
 {
-  void *ptr = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (!ptr)
+  switch (dtype)
   {
-    ptr = malloc(size);
+  case dl::DATA_TYPE_INT8:
+  case dl::DATA_TYPE_UINT8:
+  case dl::DATA_TYPE_BOOL:
+    return 1;
+  case dl::DATA_TYPE_INT16:
+  case dl::DATA_TYPE_UINT16:
+  case dl::DATA_TYPE_FLOAT16:
+    return 2;
+  case dl::DATA_TYPE_INT32:
+  case dl::DATA_TYPE_UINT32:
+  case dl::DATA_TYPE_FLOAT:
+    return 4;
+  case dl::DATA_TYPE_INT64:
+  case dl::DATA_TYPE_UINT64:
+  case dl::DATA_TYPE_DOUBLE:
+    return 8;
+  default:
+    return 0;
   }
-  return ptr;
 }
 
-static void *allocate_arena(size_t size)
+static const char *dtype_name(dl::dtype_t dtype)
+{
+  switch (dtype)
+  {
+  case dl::DATA_TYPE_INT8:
+    return "int8";
+  case dl::DATA_TYPE_INT16:
+    return "int16";
+  case dl::DATA_TYPE_FLOAT:
+    return "float32";
+  case dl::DATA_TYPE_INT64:
+    return "int64";
+  default:
+    return "other";
+  }
+}
+
+static const char *runtime_mode_to_str(dl::runtime_mode_t mode)
+{
+  switch (mode)
+  {
+  case dl::RUNTIME_MODE_SINGLE_CORE:
+    return "single";
+  case dl::RUNTIME_MODE_AUTO:
+    return "auto";
+  case dl::RUNTIME_MODE_MULTI_CORE:
+    return "multi";
+  default:
+    return "unknown";
+  }
+}
+
+static dl::runtime_mode_t parse_runtime_mode(const cJSON *item)
+{
+  if (!cJSON_IsString(item) || !item->valuestring)
+  {
+    return kDefaultRuntimeMode;
+  }
+  if (strcmp(item->valuestring, "single") == 0)
+  {
+    return dl::RUNTIME_MODE_SINGLE_CORE;
+  }
+  if (strcmp(item->valuestring, "auto") == 0)
+  {
+    return dl::RUNTIME_MODE_AUTO;
+  }
+  if (strcmp(item->valuestring, "multi") == 0)
+  {
+    return dl::RUNTIME_MODE_MULTI_CORE;
+  }
+  return kDefaultRuntimeMode;
+}
+
+static const char *detected_quant_mode()
+{
+  if (!app_ctx.initialized || !app_ctx.dec_tensors.logits)
+  {
+    return "unknown";
+  }
+  const dl::dtype_t dt = app_ctx.dec_tensors.logits->get_dtype();
+  if (dt == dl::DATA_TYPE_INT8)
+  {
+    return "w8a8";
+  }
+  if (dt == dl::DATA_TYPE_INT16)
+  {
+    return "w8a16";
+  }
+  if (dt == dl::DATA_TYPE_FLOAT)
+  {
+    return "fp32";
+  }
+  return "other";
+}
+
+static bool is_supported_activation_dtype(dl::dtype_t dtype)
+{
+  return dtype == dl::DATA_TYPE_INT8 ||
+         dtype == dl::DATA_TYPE_INT16 ||
+         dtype == dl::DATA_TYPE_FLOAT;
+}
+
+static uint8_t *tensor_raw_ptr(dl::TensorBase *tensor)
+{
+  switch (tensor->get_dtype())
+  {
+  case dl::DATA_TYPE_INT8:
+    return reinterpret_cast<uint8_t *>(tensor->get_element_ptr<int8_t>());
+  case dl::DATA_TYPE_INT16:
+    return reinterpret_cast<uint8_t *>(tensor->get_element_ptr<int16_t>());
+  case dl::DATA_TYPE_FLOAT:
+    return reinterpret_cast<uint8_t *>(tensor->get_element_ptr<float>());
+  case dl::DATA_TYPE_INT64:
+    return reinterpret_cast<uint8_t *>(tensor->get_element_ptr<int64_t>());
+  default:
+    return nullptr;
+  }
+}
+
+static void *allocate_aligned_psram(size_t size)
 {
   void *ptr = heap_caps_aligned_alloc(16, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!ptr)
@@ -155,47 +306,68 @@ static void *allocate_arena(size_t size)
   return ptr;
 }
 
-static uint8_t *load_file_to_psram(const char *path, size_t *out_size)
+static void copy_quant_elements(uint8_t *dst_raw,
+                                dl::dtype_t dst_dtype,
+                                int dst_exp,
+                                size_t dst_offset,
+                                dl::TensorBase *src,
+                                size_t src_offset,
+                                size_t count)
 {
-  FILE *f = fopen(path, "rb");
-  if (!f)
+  const dl::dtype_t src_dtype = src->get_dtype();
+  const int src_exp = src->get_exponent();
+  if (src_dtype == dst_dtype && (dst_dtype == dl::DATA_TYPE_FLOAT || src_exp == dst_exp))
   {
-    printf("ERRO: Falha ao abrir %s\n", path);
-    return nullptr;
-  }
-  if (fseek(f, 0, SEEK_END) != 0)
-  {
-    fclose(f);
-    return nullptr;
-  }
-  long sz = ftell(f);
-  if (sz <= 0 || fseek(f, 0, SEEK_SET) != 0)
-  {
-    fclose(f);
-    printf("ERRO: Arquivo vazio ou invalido: %s\n", path);
-    return nullptr;
+    const size_t elem_sz = dtype_byte_size(dst_dtype);
+    memcpy(dst_raw + dst_offset * elem_sz,
+           tensor_raw_ptr(src) + src_offset * elem_sz,
+           count * elem_sz);
+    return;
   }
 
-  uint8_t *buf = static_cast<uint8_t *>(allocate_psram(static_cast<size_t>(sz)));
-  if (!buf)
-  {
-    fclose(f);
-    printf("ERRO: Falha ao alocar %ld bytes para %s\n", sz, path);
-    return nullptr;
-  }
+  const float src_scale = (src_dtype == dl::DATA_TYPE_FLOAT) ? 1.0f : std::ldexp(1.0f, src_exp);
+  const float inv_dst_scale = (dst_dtype == dl::DATA_TYPE_FLOAT) ? 1.0f : std::ldexp(1.0f, -dst_exp);
+  const float combined = src_scale * inv_dst_scale;
 
-  size_t rd = fread(buf, 1, static_cast<size_t>(sz), f);
-  fclose(f);
-  if (rd != static_cast<size_t>(sz))
-  {
-    free(buf);
-    printf("ERRO: Leitura incompleta de %s (%u/%ld)\n",
-           path, static_cast<unsigned>(rd), sz);
-    return nullptr;
-  }
+  const int8_t *src_i8 = (src_dtype == dl::DATA_TYPE_INT8) ? src->get_element_ptr<int8_t>() + src_offset : nullptr;
+  const int16_t *src_i16 = (src_dtype == dl::DATA_TYPE_INT16) ? src->get_element_ptr<int16_t>() + src_offset : nullptr;
+  const float *src_f32 = (src_dtype == dl::DATA_TYPE_FLOAT) ? src->get_element_ptr<float>() + src_offset : nullptr;
 
-  *out_size = static_cast<size_t>(sz);
-  return buf;
+  int8_t *dst_i8 = (dst_dtype == dl::DATA_TYPE_INT8) ? reinterpret_cast<int8_t *>(dst_raw) + dst_offset : nullptr;
+  int16_t *dst_i16 = (dst_dtype == dl::DATA_TYPE_INT16) ? reinterpret_cast<int16_t *>(dst_raw) + dst_offset : nullptr;
+  float *dst_f32 = (dst_dtype == dl::DATA_TYPE_FLOAT) ? reinterpret_cast<float *>(dst_raw) + dst_offset : nullptr;
+
+  for (size_t i = 0; i < count; ++i)
+  {
+    float val = 0.0f;
+    if (src_i8)
+    {
+      val = static_cast<float>(src_i8[i]) * combined;
+    }
+    else if (src_i16)
+    {
+      val = static_cast<float>(src_i16[i]) * combined;
+    }
+    else if (src_f32)
+    {
+      val = src_f32[i] * combined;
+    }
+
+    if (dst_i8)
+    {
+      const float q = std::floor(val + 0.5f);
+      dst_i8[i] = static_cast<int8_t>(std::clamp(q, -128.0f, 127.0f));
+    }
+    else if (dst_i16)
+    {
+      const float q = std::floor(val + 0.5f);
+      dst_i16[i] = static_cast<int16_t>(std::clamp(q, -32768.0f, 32767.0f));
+    }
+    else if (dst_f32)
+    {
+      dst_f32[i] = val;
+    }
+  }
 }
 
 static void wifi_event_handler(void *arg, esp_event_base_t event_base,
@@ -268,230 +440,228 @@ static void print_mem_telemetry()
          static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
 }
 
-static bool init_op_resolver()
+static bool validate_tensor_shape_and_dtype(dl::TensorBase *tensor,
+                                            const char *name,
+                                            const std::vector<int> &expected_shape,
+                                            dl::dtype_t required_dtype,
+                                            bool allow_quant_act)
 {
-  if (op_resolver_ready)
+  if (!tensor)
   {
-    return true;
-  }
-  if (op_resolver.AddAdd() != kTfLiteOk ||
-      op_resolver.AddBatchMatMul() != kTfLiteOk ||
-      op_resolver.AddDequantize() != kTfLiteOk ||
-      op_resolver.AddFullyConnected() != kTfLiteOk ||
-      op_resolver.AddGather() != kTfLiteOk ||
-      op_resolver.AddMean() != kTfLiteOk ||
-      op_resolver.AddMul() != kTfLiteOk ||
-      op_resolver.AddQuantize() != kTfLiteOk ||
-      op_resolver.AddReshape() != kTfLiteOk ||
-      op_resolver.AddRsqrt() != kTfLiteOk ||
-      op_resolver.AddSoftmax() != kTfLiteOk ||
-      op_resolver.AddSub() != kTfLiteOk ||
-      op_resolver.AddTranspose() != kTfLiteOk)
-  {
-    printf("ERRO: Falha ao registrar operadores TFLM\n");
+    printf("ERRO: Tensor ausente: %s\n", name);
     return false;
   }
-  op_resolver_ready = true;
+  const dl::dtype_t actual_dtype = tensor->get_dtype();
+  const bool dtype_ok = allow_quant_act
+                            ? is_supported_activation_dtype(actual_dtype)
+                            : (actual_dtype == required_dtype);
+  if (!dtype_ok || tensor->get_shape() != expected_shape)
+  {
+    printf("ERRO: Contrato invalido em %s (dtype=%s)\n", name, dtype_name(actual_dtype));
+    return false;
+  }
   return true;
 }
 
-static bool validate_encoder_tensors(tflite::MicroInterpreter &interpreter, EncoderTensors &tensors)
+static bool validate_encoder_tensors(dl::Model &model, EncoderTensors &t)
 {
-  if (interpreter.inputs_size() != 2 || interpreter.outputs_size() != 1)
+  t.source_ids = model.get_input("source_ids");
+  t.attn_bias = model.get_input("encoder_attn_bias");
+
+  if (!validate_tensor_shape_and_dtype(
+          t.source_ids, "source_ids", {1, kSeqLen}, dl::DATA_TYPE_INT64, false) ||
+      !validate_tensor_shape_and_dtype(
+          t.attn_bias, "encoder_attn_bias", {1, 1, 1, kSeqLen}, dl::DATA_TYPE_FLOAT, false))
   {
-    printf("ERRO: Contagem de tensores do encoder invalida\n");
     return false;
   }
 
-  TfLiteTensor *src = interpreter.input(0);
-  TfLiteTensor *bias = interpreter.input(1);
-  TfLiteTensor *out = interpreter.output(0);
-
-  if (!src || !src->dims || src->type != kTfLiteInt32 ||
-      src->dims->size != 2 || src->dims->data[0] != 1 || src->dims->data[1] != kSeqLen ||
-      src->bytes != static_cast<size_t>(kSeqLen) * sizeof(int32_t))
+  const std::vector<int> cross_shape = {1, kNumKvHeads, kSeqLen, kHeadDepth};
+  for (int i = 0; i < kKvTensorCount; ++i)
   {
-    printf("ERRO: Contrato source_ids do encoder invalido\n");
-    return false;
+    t.cross_kv[i] = model.get_output(kCrossKvNames[i]);
+    if (!validate_tensor_shape_and_dtype(
+            t.cross_kv[i], kCrossKvNames[i], cross_shape, dl::DATA_TYPE_INT8, true))
+    {
+      return false;
+    }
   }
-
-  if (!bias || !bias->dims || bias->type != kTfLiteFloat32 ||
-      bias->dims->size != 4 || bias->dims->data[0] != 1 || bias->dims->data[1] != 1 ||
-      bias->dims->data[2] != 1 || bias->dims->data[3] != kSeqLen ||
-      bias->bytes != static_cast<size_t>(kSeqLen) * sizeof(float))
-  {
-    printf("ERRO: Contrato encoder_attn_bias invalido\n");
-    return false;
-  }
-
-  if (!out || !out->dims || out->type != kTfLiteFloat32 ||
-      out->dims->size != 3 || out->dims->data[0] != 1 ||
-      out->dims->data[1] != kSeqLen || out->dims->data[2] != kDModel ||
-      out->bytes != static_cast<size_t>(kSeqLen * kDModel) * sizeof(float))
-  {
-    printf("ERRO: Contrato de saida do encoder invalido\n");
-    return false;
-  }
-
-  tensors.source_ids = src;
-  tensors.attn_bias = bias;
-  tensors.outputs = out;
   return true;
 }
 
-static bool validate_decoder_tensors(tflite::MicroInterpreter &interpreter, DecoderTensors &tensors)
+static bool validate_decoder_tensors(dl::Model &model, DecoderTensors &t)
 {
-  if (interpreter.inputs_size() != 4 || interpreter.outputs_size() != 1)
+  t.token_id = model.get_input("token_id");
+  t.step_idx = model.get_input("step_idx");
+  t.self_attn_bias = model.get_input("self_attn_bias");
+  t.cross_attn_bias = model.get_input("cross_attn_bias");
+  t.logits = model.get_output("logits");
+
+  if (!validate_tensor_shape_and_dtype(
+          t.token_id, "token_id", {1, 1}, dl::DATA_TYPE_INT64, false) ||
+      !validate_tensor_shape_and_dtype(
+          t.step_idx, "step_idx", {1}, dl::DATA_TYPE_INT64, false) ||
+      !validate_tensor_shape_and_dtype(
+          t.self_attn_bias, "self_attn_bias", {1, 1, 1, kSeqLen}, dl::DATA_TYPE_FLOAT, false) ||
+      !validate_tensor_shape_and_dtype(
+          t.cross_attn_bias, "cross_attn_bias", {1, 1, 1, kSeqLen}, dl::DATA_TYPE_FLOAT, false) ||
+      !validate_tensor_shape_and_dtype(
+          t.logits, "logits", {1, kVocabSize}, dl::DATA_TYPE_INT8, true))
   {
-    printf("ERRO: Contagem de tensores do decoder invalida\n");
     return false;
   }
 
-  TfLiteTensor *dec_ids = interpreter.input(0);
-  TfLiteTensor *cross_bias = interpreter.input(1);
-  TfLiteTensor *enc_out = interpreter.input(2);
-  TfLiteTensor *step_idx = interpreter.input(3);
-  TfLiteTensor *logits = interpreter.output(0);
+  const std::vector<int> cross_shape = {1, kNumKvHeads, kSeqLen, kHeadDepth};
+  const std::vector<int> past_shape = {1, kNumKvHeads, kPastSeqLen, kHeadDepth};
+  const std::vector<int> new_shape = {1, kNumKvHeads, 1, kHeadDepth};
 
-  if (!dec_ids || !dec_ids->dims || dec_ids->type != kTfLiteInt32 ||
-      dec_ids->dims->size != 2 || dec_ids->dims->data[0] != 1 || dec_ids->dims->data[1] != kSeqLen ||
-      dec_ids->bytes != static_cast<size_t>(kSeqLen) * sizeof(int32_t))
+  for (int i = 0; i < kKvTensorCount; ++i)
   {
-    printf("ERRO: Contrato decoder_ids invalido\n");
+    t.cross_kv[i] = model.get_input(kCrossKvNames[i]);
+    t.past_self_kv[i] = model.get_input(kPastSelfKvNames[i]);
+    t.new_self_kv[i] = model.get_output(kNewSelfKvNames[i]);
+
+    if (!validate_tensor_shape_and_dtype(
+            t.cross_kv[i], kCrossKvNames[i], cross_shape, dl::DATA_TYPE_INT8, true) ||
+        !validate_tensor_shape_and_dtype(
+            t.past_self_kv[i], kPastSelfKvNames[i], past_shape, dl::DATA_TYPE_INT8, true) ||
+        !validate_tensor_shape_and_dtype(
+            t.new_self_kv[i], kNewSelfKvNames[i], new_shape, dl::DATA_TYPE_INT8, true))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool allocate_kv_cache_buffers()
+{
+  for (int i = 0; i < kKvTensorCount; ++i)
+  {
+    const size_t cross_bytes =
+        kCrossKvElements * dtype_byte_size(app_ctx.dec_tensors.cross_kv[i]->get_dtype());
+    const size_t past_bytes =
+        kPastSelfKvElements * dtype_byte_size(app_ctx.dec_tensors.past_self_kv[i]->get_dtype());
+
+    app_ctx.kv_bufs.cross_kv[i] = static_cast<uint8_t *>(allocate_aligned_psram(cross_bytes));
+    app_ctx.kv_bufs.past_self_kv[i] = static_cast<uint8_t *>(allocate_aligned_psram(past_bytes));
+    app_ctx.kv_bufs.cross_kv_bytes[i] = cross_bytes;
+    app_ctx.kv_bufs.past_self_kv_bytes[i] = past_bytes;
+
+    if (!app_ctx.kv_bufs.cross_kv[i] || !app_ctx.kv_bufs.past_self_kv[i])
+    {
+      printf("ERRO: Falha ao alocar buffers de KV-cache (%d)\n", i);
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool verify_model_partition(const char *label, size_t *out_size)
+{
+  const esp_partition_t *part = esp_partition_find_first(
+      ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, label);
+  if (!part)
+  {
+    printf("ERRO: Particao Flash '%s' (data/spiffs) nao encontrada\n", label);
     return false;
   }
-
-  if (!cross_bias || !cross_bias->dims || cross_bias->type != kTfLiteFloat32 ||
-      cross_bias->dims->size != 4 || cross_bias->dims->data[0] != 1 || cross_bias->dims->data[1] != 1 ||
-      cross_bias->dims->data[2] != 1 || cross_bias->dims->data[3] != kSeqLen ||
-      cross_bias->bytes != static_cast<size_t>(kSeqLen) * sizeof(float))
-  {
-    printf("ERRO: Contrato cross_attn_bias invalido\n");
-    return false;
-  }
-
-  if (!enc_out || !enc_out->dims || enc_out->type != kTfLiteFloat32 ||
-      enc_out->dims->size != 3 || enc_out->dims->data[0] != 1 ||
-      enc_out->dims->data[1] != kSeqLen || enc_out->dims->data[2] != kDModel ||
-      enc_out->bytes != static_cast<size_t>(kSeqLen * kDModel) * sizeof(float))
-  {
-    printf("ERRO: Contrato encoder_outputs do decoder invalido\n");
-    return false;
-  }
-
-  if (!step_idx || !step_idx->dims || step_idx->type != kTfLiteInt32 ||
-      step_idx->dims->size != 1 || step_idx->dims->data[0] != 1 ||
-      step_idx->bytes != sizeof(int32_t))
-  {
-    printf("ERRO: Contrato step_idx do decoder invalido\n");
-    return false;
-  }
-
-  if (!logits || !logits->dims || logits->type != kTfLiteFloat32 ||
-      logits->dims->size != 2 || logits->dims->data[0] != 1 || logits->dims->data[1] != kVocabSize ||
-      logits->bytes != static_cast<size_t>(kVocabSize) * sizeof(float))
-  {
-    printf("ERRO: Contrato logits do decoder invalido\n");
-    return false;
-  }
-
-  tensors.decoder_ids = dec_ids;
-  tensors.cross_attn_bias = cross_bias;
-  tensors.encoder_outputs = enc_out;
-  tensors.step_idx = step_idx;
-  tensors.logits = logits;
+  *out_size = part->size;
+  printf("Particao '%s' encontrada | offset=0x%06x | size=%u B\n",
+         label,
+         static_cast<unsigned>(part->address),
+         static_cast<unsigned>(part->size));
   return true;
 }
 
 static bool init_encoder_model()
 {
-  app_ctx.enc_model_buf = load_file_to_psram(kEncoderModelPath, &app_ctx.enc_model_bytes);
-  if (!app_ctx.enc_model_buf)
+  if (!verify_model_partition(kEncoderPartition, &app_ctx.enc_partition_bytes))
   {
     return false;
   }
 
-  const tflite::Model *model = tflite::GetModel(app_ctx.enc_model_buf);
-  if (!model || model->version() != TFLITE_SCHEMA_VERSION)
+  app_ctx.enc_model = new dl::Model(
+      kEncoderPartition,
+      fbs::MODEL_LOCATION_IN_FLASH_PARTITION,
+      0,
+      dl::MEMORY_MANAGER_GREEDY,
+      nullptr,
+      kParamCopyToPsram);
+
+  if (!app_ctx.enc_model || !app_ctx.enc_model->is_built())
   {
-    printf("ERRO: FlatBuffer do encoder invalido\n");
+    printf("ERRO: Falha ao construir encoder da particao '%s'\n", kEncoderPartition);
     return false;
   }
 
-  app_ctx.enc_arena = static_cast<uint8_t *>(allocate_arena(kEncoderArenaSize));
-  if (!app_ctx.enc_arena)
-  {
-    printf("ERRO: Falha ao alocar arena do encoder\n");
-    return false;
-  }
-
-  app_ctx.enc_interp = new (g_enc_interp_storage) tflite::MicroInterpreter(
-      model, op_resolver, app_ctx.enc_arena, kEncoderArenaSize);
-  app_ctx.enc_interp->SetModelBuffer(app_ctx.enc_model_buf, app_ctx.enc_model_bytes);
-
-  if (app_ctx.enc_interp->AllocateTensors() != kTfLiteOk)
-  {
-    printf("ERRO: AllocateTensors do encoder falhou (arena=%u B)\n",
-           static_cast<unsigned>(kEncoderArenaSize));
-    return false;
-  }
-
-  if (!validate_encoder_tensors(*app_ctx.enc_interp, app_ctx.enc_tensors))
+  if (!validate_encoder_tensors(*app_ctx.enc_model, app_ctx.enc_tensors))
   {
     return false;
   }
 
-  app_ctx.enc_arena_used = app_ctx.enc_interp->arena_used_bytes();
-  printf("Encoder pronto | modelo=%u B | arena=%u/%u B\n",
-         static_cast<unsigned>(app_ctx.enc_model_bytes),
-         static_cast<unsigned>(app_ctx.enc_arena_used),
-         static_cast<unsigned>(kEncoderArenaSize));
+  if (kRunSelfTestOnBoot)
+  {
+    const esp_err_t test_ret = app_ctx.enc_model->test();
+    app_ctx.enc_self_test_ok = (test_ret == ESP_OK);
+    printf("Encoder self-test: %s (code=%d)\n",
+           app_ctx.enc_self_test_ok ? "OK" : "SKIP/FAIL", test_ret);
+  }
+
+  printf("Encoder pronto | cross_kv dtype=%s | exps=[%d,%d,%d,%d]\n",
+         dtype_name(app_ctx.enc_tensors.cross_kv[0]->get_dtype()),
+         app_ctx.enc_tensors.cross_kv[0]->get_exponent(),
+         app_ctx.enc_tensors.cross_kv[1]->get_exponent(),
+         app_ctx.enc_tensors.cross_kv[2]->get_exponent(),
+         app_ctx.enc_tensors.cross_kv[3]->get_exponent());
   return true;
 }
 
 static bool init_decoder_model()
 {
-  app_ctx.dec_model_buf = load_file_to_psram(kDecoderModelPath, &app_ctx.dec_model_bytes);
-  if (!app_ctx.dec_model_buf)
+  if (!verify_model_partition(kDecoderPartition, &app_ctx.dec_partition_bytes))
   {
     return false;
   }
 
-  const tflite::Model *model = tflite::GetModel(app_ctx.dec_model_buf);
-  if (!model || model->version() != TFLITE_SCHEMA_VERSION)
+  app_ctx.dec_model = new dl::Model(
+      kDecoderPartition,
+      fbs::MODEL_LOCATION_IN_FLASH_PARTITION,
+      0,
+      dl::MEMORY_MANAGER_GREEDY,
+      nullptr,
+      kParamCopyToPsram);
+
+  if (!app_ctx.dec_model || !app_ctx.dec_model->is_built())
   {
-    printf("ERRO: FlatBuffer do decoder invalido\n");
+    printf("ERRO: Falha ao construir decoder da particao '%s'\n", kDecoderPartition);
     return false;
   }
 
-  app_ctx.dec_arena = static_cast<uint8_t *>(allocate_arena(kDecoderArenaSize));
-  if (!app_ctx.dec_arena)
-  {
-    printf("ERRO: Falha ao alocar arena do decoder\n");
-    return false;
-  }
-
-  app_ctx.dec_interp = new (g_dec_interp_storage) tflite::MicroInterpreter(
-      model, op_resolver, app_ctx.dec_arena, kDecoderArenaSize);
-  app_ctx.dec_interp->SetModelBuffer(app_ctx.dec_model_buf, app_ctx.dec_model_bytes);
-
-  if (app_ctx.dec_interp->AllocateTensors() != kTfLiteOk)
-  {
-    printf("ERRO: AllocateTensors do decoder falhou (arena=%u B)\n",
-           static_cast<unsigned>(kDecoderArenaSize));
-    return false;
-  }
-
-  if (!validate_decoder_tensors(*app_ctx.dec_interp, app_ctx.dec_tensors))
+  if (!validate_decoder_tensors(*app_ctx.dec_model, app_ctx.dec_tensors))
   {
     return false;
   }
 
-  app_ctx.dec_arena_used = app_ctx.dec_interp->arena_used_bytes();
-  printf("Decoder pronto | modelo=%u B | arena=%u/%u B\n",
-         static_cast<unsigned>(app_ctx.dec_model_bytes),
-         static_cast<unsigned>(app_ctx.dec_arena_used),
-         static_cast<unsigned>(kDecoderArenaSize));
+  if (kRunSelfTestOnBoot)
+  {
+    const esp_err_t test_ret = app_ctx.dec_model->test();
+    app_ctx.dec_self_test_ok = (test_ret == ESP_OK);
+    printf("Decoder self-test: %s (code=%d)\n",
+           app_ctx.dec_self_test_ok ? "OK" : "SKIP/FAIL", test_ret);
+  }
+
+  printf("Decoder pronto | logits dtype=%s exp=%d | past_exps=[%d,%d,%d,%d] | new_exps=[%d,%d,%d,%d]\n",
+         dtype_name(app_ctx.dec_tensors.logits->get_dtype()),
+         app_ctx.dec_tensors.logits->get_exponent(),
+         app_ctx.dec_tensors.past_self_kv[0]->get_exponent(),
+         app_ctx.dec_tensors.past_self_kv[1]->get_exponent(),
+         app_ctx.dec_tensors.past_self_kv[2]->get_exponent(),
+         app_ctx.dec_tensors.past_self_kv[3]->get_exponent(),
+         app_ctx.dec_tensors.new_self_kv[0]->get_exponent(),
+         app_ctx.dec_tensors.new_self_kv[1]->get_exponent(),
+         app_ctx.dec_tensors.new_self_kv[2]->get_exponent(),
+         app_ctx.dec_tensors.new_self_kv[3]->get_exponent());
   return true;
 }
 
@@ -499,10 +669,6 @@ static bool initialize_app()
 {
   printf("=== Inicializando %s ===\n", kAppName);
 
-  if (!init_op_resolver())
-  {
-    return false;
-  }
   if (!app_ctx.tokenizer.load_from_file(kTokenizerPath, kVocabSize))
   {
     return false;
@@ -515,11 +681,47 @@ static bool initialize_app()
   {
     return false;
   }
+  if (!allocate_kv_cache_buffers())
+  {
+    return false;
+  }
 
   app_ctx.initialized = true;
-  printf("=== Inicializacao concluida ===\n");
+  printf("=== Inicializacao concluida (param_copy=%s, mode=%s) ===\n",
+         kParamCopyToPsram ? "true" : "false",
+         runtime_mode_to_str(kDefaultRuntimeMode));
   print_mem_telemetry();
   return true;
+}
+
+static int32_t argmax_i8(const int8_t *data, int count)
+{
+  int32_t best_idx = 0;
+  int8_t best_val = data[0];
+  for (int i = 1; i < count; ++i)
+  {
+    if (data[i] > best_val)
+    {
+      best_val = data[i];
+      best_idx = i;
+    }
+  }
+  return best_idx;
+}
+
+static int32_t argmax_i16(const int16_t *data, int count)
+{
+  int32_t best_idx = 0;
+  int16_t best_val = data[0];
+  for (int i = 1; i < count; ++i)
+  {
+    if (data[i] > best_val)
+    {
+      best_val = data[i];
+      best_idx = i;
+    }
+  }
+  return best_idx;
 }
 
 static int32_t argmax_f32(const float *data, int count)
@@ -575,38 +777,120 @@ static void apply_repetition_penalty(float *logits, const int32_t *generated,
   }
 }
 
+static int32_t select_next_token(dl::TensorBase *logits_tensor,
+                                 const int32_t *generated,
+                                 size_t gen_count,
+                                 float repetition_penalty)
+{
+  const dl::dtype_t dtype = logits_tensor->get_dtype();
+  if (repetition_penalty <= 1.0f)
+  {
+    if (dtype == dl::DATA_TYPE_INT8)
+    {
+      return argmax_i8(logits_tensor->get_element_ptr<int8_t>(), kVocabSize);
+    }
+    if (dtype == dl::DATA_TYPE_INT16)
+    {
+      return argmax_i16(logits_tensor->get_element_ptr<int16_t>(), kVocabSize);
+    }
+    return argmax_f32(logits_tensor->get_element_ptr<float>(), kVocabSize);
+  }
+
+  const float scale = (dtype == dl::DATA_TYPE_FLOAT)
+                          ? 1.0f
+                          : std::ldexp(1.0f, logits_tensor->get_exponent());
+  if (dtype == dl::DATA_TYPE_INT8)
+  {
+    const int8_t *src = logits_tensor->get_element_ptr<int8_t>();
+    for (int i = 0; i < kVocabSize; ++i)
+    {
+      g_logits_f32[i] = static_cast<float>(src[i]) * scale;
+    }
+  }
+  else if (dtype == dl::DATA_TYPE_INT16)
+  {
+    const int16_t *src = logits_tensor->get_element_ptr<int16_t>();
+    for (int i = 0; i < kVocabSize; ++i)
+    {
+      g_logits_f32[i] = static_cast<float>(src[i]) * scale;
+    }
+  }
+  else
+  {
+    memcpy(g_logits_f32, logits_tensor->get_element_ptr<float>(), sizeof(g_logits_f32));
+  }
+
+  apply_repetition_penalty(g_logits_f32, generated, gen_count, repetition_penalty);
+  return argmax_f32(g_logits_f32, kVocabSize);
+}
+
+static void update_past_self_kv_cache(int step)
+{
+  if (step < 0 || step >= kPastSeqLen)
+  {
+    return;
+  }
+  for (int i = 0; i < kKvTensorCount; ++i)
+  {
+    dl::TensorBase *src_new = app_ctx.dec_tensors.new_self_kv[i];
+    dl::TensorBase *dst_meta = app_ctx.dec_tensors.past_self_kv[i];
+    uint8_t *dst_buf = app_ctx.kv_bufs.past_self_kv[i];
+    const dl::dtype_t dst_dtype = dst_meta->get_dtype();
+    const int dst_exp = dst_meta->get_exponent();
+
+    for (int h = 0; h < kNumKvHeads; ++h)
+    {
+      const size_t src_off = static_cast<size_t>(h) * kHeadDepth;
+      const size_t dst_off =
+          (static_cast<size_t>(h) * kPastSeqLen + static_cast<size_t>(step)) * kHeadDepth;
+      copy_quant_elements(dst_buf, dst_dtype, dst_exp, dst_off, src_new, src_off, kHeadDepth);
+    }
+  }
+}
+
 static void run_translation_from_ids(const int32_t *source_ids,
                                      size_t num_source_tokens,
                                      int max_new_tokens,
                                      float repetition_penalty,
+                                     dl::runtime_mode_t runtime_mode,
                                      TranslationResult &result)
 {
+  result.runtime_mode_name = runtime_mode_to_str(runtime_mode);
   const int64_t t_enc0 = esp_timer_get_time();
 
-  int32_t *enc_src = app_ctx.enc_tensors.source_ids->data.i32;
-  float *enc_bias = app_ctx.enc_tensors.attn_bias->data.f;
-  float attn_bias[kSeqLen];
+  int64_t *enc_src = app_ctx.enc_tensors.source_ids->get_element_ptr<int64_t>();
+  float *enc_bias = app_ctx.enc_tensors.attn_bias->get_element_ptr<float>();
+  float cross_attn_bias[kSeqLen];
 
   for (int i = 0; i < kSeqLen; ++i)
   {
     const int32_t id = source_ids[i];
     result.source_ids[i] = id;
-    enc_src[i] = id;
+    enc_src[i] = static_cast<int64_t>(id);
     const float bias = (id == kPadId) ? kMaskValue : 0.0f;
     enc_bias[i] = bias;
-    attn_bias[i] = bias;
+    cross_attn_bias[i] = bias;
   }
   result.num_source_tokens = num_source_tokens;
 
-  if (app_ctx.enc_interp->Invoke() != kTfLiteOk)
-  {
-    set_error(result, "Falha na inferencia do encoder");
-    return;
-  }
+  app_ctx.enc_model->run(runtime_mode);
   result.encoder_us = esp_timer_get_time() - t_enc0;
 
-  const TfLiteTensor *enc_out = app_ctx.enc_tensors.outputs;
-  result.enc_output_hash = fnv1a_32(enc_out->data.raw, enc_out->bytes);
+  uint32_t enc_hash = 2166136261u;
+  for (int i = 0; i < kKvTensorCount; ++i)
+  {
+    dl::TensorBase *dec_cross = app_ctx.dec_tensors.cross_kv[i];
+    copy_quant_elements(app_ctx.kv_bufs.cross_kv[i],
+                        dec_cross->get_dtype(),
+                        dec_cross->get_exponent(),
+                        0,
+                        app_ctx.enc_tensors.cross_kv[i],
+                        0,
+                        kCrossKvElements);
+    enc_hash = fnv1a_32(app_ctx.kv_bufs.cross_kv[i], app_ctx.kv_bufs.cross_kv_bytes[i], enc_hash);
+    memset(app_ctx.kv_bufs.past_self_kv[i], 0, app_ctx.kv_bufs.past_self_kv_bytes[i]);
+  }
+  result.enc_output_hash = enc_hash;
 
   for (int i = 0; i < kSeqLen; ++i)
   {
@@ -614,7 +898,15 @@ static void run_translation_from_ids(const int32_t *source_ids,
   }
   result.target_ids[0] = kStartId;
 
+  float self_attn_bias[kSeqLen];
+  for (int i = 0; i < kPastSeqLen; ++i)
+  {
+    self_attn_bias[i] = kMaskValue;
+  }
+  self_attn_bias[kSeqLen - 1] = 0.0f;
+
   const int steps_limit = std::max(1, std::min(kSeqLen - 1, max_new_tokens));
+  int32_t current_token = kStartId;
   size_t gen_count = 0;
   int64_t decoder_us = 0;
 
@@ -624,24 +916,40 @@ static void run_translation_from_ids(const int32_t *source_ids,
   for (int step = 0; step < steps_limit; ++step)
   {
     const int64_t t_step0 = esp_timer_get_time();
-    memcpy(app_ctx.dec_tensors.decoder_ids->data.i32, result.target_ids, sizeof(result.target_ids));
-    memcpy(app_ctx.dec_tensors.cross_attn_bias->data.f, attn_bias, sizeof(attn_bias));
-    memcpy(app_ctx.dec_tensors.encoder_outputs->data.raw, enc_out->data.raw, enc_out->bytes);
-    app_ctx.dec_tensors.step_idx->data.i32[0] = step;
-    if (app_ctx.dec_interp->Invoke() != kTfLiteOk)
+    if (step > 0)
     {
-      decoder_us += esp_timer_get_time() - t_step0;
-      result.decoder_us = decoder_us;
-      result.num_generated_tokens = gen_count;
-      printf("\n");
-      fflush(stdout);
-      set_error(result, "Falha na inferencia do decoder");
-      return;
+      self_attn_bias[step - 1] = 0.0f;
     }
 
-    float *logits = app_ctx.dec_tensors.logits->data.f;
-    apply_repetition_penalty(logits, result.target_ids + 1, gen_count, repetition_penalty);
-    const int32_t next_id = argmax_f32(logits, kVocabSize);
+    app_ctx.dec_tensors.token_id->get_element_ptr<int64_t>()[0] =
+        static_cast<int64_t>(current_token);
+    app_ctx.dec_tensors.step_idx->get_element_ptr<int64_t>()[0] =
+        static_cast<int64_t>(step);
+    memcpy(app_ctx.dec_tensors.self_attn_bias->get_element_ptr<float>(),
+           self_attn_bias, sizeof(self_attn_bias));
+    memcpy(app_ctx.dec_tensors.cross_attn_bias->get_element_ptr<float>(),
+           cross_attn_bias, sizeof(cross_attn_bias));
+
+    for (int i = 0; i < kKvTensorCount; ++i)
+    {
+      memcpy(tensor_raw_ptr(app_ctx.dec_tensors.past_self_kv[i]),
+             app_ctx.kv_bufs.past_self_kv[i],
+             app_ctx.kv_bufs.past_self_kv_bytes[i]);
+      memcpy(tensor_raw_ptr(app_ctx.dec_tensors.cross_kv[i]),
+             app_ctx.kv_bufs.cross_kv[i],
+             app_ctx.kv_bufs.cross_kv_bytes[i]);
+    }
+
+    app_ctx.dec_model->run(runtime_mode);
+
+    const int32_t next_id = select_next_token(
+        app_ctx.dec_tensors.logits, result.target_ids + 1, gen_count, repetition_penalty);
+
+    if (next_id != kEndId && step + 1 < steps_limit)
+    {
+      update_past_self_kv_cache(step);
+    }
+
     decoder_us += esp_timer_get_time() - t_step0;
 
     if (next_id == kEndId)
@@ -650,6 +958,7 @@ static void run_translation_from_ids(const int32_t *source_ids,
       break;
     }
     result.target_ids[step + 1] = next_id;
+    current_token = next_id;
     ++gen_count;
 
     size_t tok_len = 0;
@@ -675,7 +984,9 @@ static void run_translation_from_ids(const int32_t *source_ids,
 }
 
 static void run_translate_text(const char *text, int max_new_tokens,
-                               float repetition_penalty, TranslationResult &result)
+                               float repetition_penalty,
+                               dl::runtime_mode_t runtime_mode,
+                               TranslationResult &result)
 {
   result = TranslationResult{};
   if (!app_ctx.initialized)
@@ -693,7 +1004,8 @@ static void run_translate_text(const char *text, int max_new_tokens,
   const size_t src_count = app_ctx.tokenizer.encode(text, src_ids, kSeqLen);
   result.tokenize_us = esp_timer_get_time() - t_tok0;
 
-  run_translation_from_ids(src_ids, src_count, max_new_tokens, repetition_penalty, result);
+  run_translation_from_ids(src_ids, src_count, max_new_tokens,
+                           repetition_penalty, runtime_mode, result);
   result.total_us = esp_timer_get_time() - t_total0;
   result.internal_after = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   result.psram_after = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
@@ -701,6 +1013,7 @@ static void run_translate_text(const char *text, int max_new_tokens,
 
 static void run_translate_ids(const int32_t *src_ids, size_t src_count,
                               int max_new_tokens, float repetition_penalty,
+                              dl::runtime_mode_t runtime_mode,
                               TranslationResult &result)
 {
   result = TranslationResult{};
@@ -711,7 +1024,8 @@ static void run_translate_ids(const int32_t *src_ids, size_t src_count,
   }
 
   const int64_t t_total0 = esp_timer_get_time();
-  run_translation_from_ids(src_ids, src_count, max_new_tokens, repetition_penalty, result);
+  run_translation_from_ids(src_ids, src_count, max_new_tokens,
+                           repetition_penalty, runtime_mode, result);
   result.total_us = esp_timer_get_time() - t_total0;
   result.internal_after = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   result.psram_after = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
@@ -834,18 +1148,21 @@ static esp_err_t send_translation_response(httpd_req_t *req, const TranslationRe
   }
 
   escape_json_string(res.translation, g_escaped_text, sizeof(g_escaped_text));
-  const int64_t dec_steps = static_cast<int64_t>(res.num_generated_tokens + (res.stopped_by_eos ? 1 : 0));
+  const int64_t dec_steps =
+      static_cast<int64_t>(res.num_generated_tokens + (res.stopped_by_eos ? 1 : 0));
   const int64_t us_per_token = dec_steps > 0 ? (res.decoder_us / dec_steps) : 0;
 
   size_t pos = static_cast<size_t>(snprintf(
       g_resp_buf, sizeof(g_resp_buf),
       "{\"success\":true,\"translation\":\"%s\","
+      "\"runtime_mode\":\"%s\","
       "\"num_source_tokens\":%u,\"num_generated_tokens\":%u,"
       "\"stopped_by_eos\":%s,\"enc_output_fnv1a\":\"%08x\","
       "\"tokenize_us\":%lld,\"encoder_us\":%lld,\"decoder_us\":%lld,"
       "\"decoder_us_per_token\":%lld,\"detokenize_us\":%lld,\"total_us\":%lld,"
       "\"internal_free\":%u,\"psram_free\":%u,\"source_ids\":",
       g_escaped_text,
+      res.runtime_mode_name,
       static_cast<unsigned>(res.num_source_tokens),
       static_cast<unsigned>(res.num_generated_tokens),
       res.stopped_by_eos ? "true" : "false",
@@ -863,7 +1180,8 @@ static esp_err_t send_translation_response(httpd_req_t *req, const TranslationRe
                            res.source_ids, res.num_source_tokens);
   if (pos + 16 < sizeof(g_resp_buf))
   {
-    pos += static_cast<size_t>(snprintf(g_resp_buf + pos, sizeof(g_resp_buf) - pos, ",\"target_ids\":"));
+    pos += static_cast<size_t>(snprintf(
+        g_resp_buf + pos, sizeof(g_resp_buf) - pos, ",\"target_ids\":"));
   }
   pos = append_int32_array(g_resp_buf, sizeof(g_resp_buf), pos,
                            res.target_ids + 1, res.num_generated_tokens);
@@ -879,42 +1197,86 @@ static esp_err_t send_translation_response(httpd_req_t *req, const TranslationRe
 
 static esp_err_t status_handler(httpd_req_t *req)
 {
-  char body[768];
+  char body[896];
   snprintf(body, sizeof(body),
            "{\"success\":%s,\"model_initialized\":%s,"
-           "\"seq_len\":%d,\"d_model\":%d,\"vocab_size_en\":%d,\"vocab_size_pt\":%d,"
-           "\"mask_value\":%.2f,\"quant_mode\":\"dynamic_int8\","
-           "\"encoder_model_bytes\":%u,\"decoder_model_bytes\":%u,"
-           "\"encoder_arena_used\":%u,\"encoder_arena_capacity\":%u,"
-           "\"decoder_arena_used\":%u,\"decoder_arena_capacity\":%u,"
-           "\"dual_core\":%s,\"heap_free\":%u,\"psram_free\":%u}",
+           "\"runtime\":\"esp-dl\",\"kv_cache\":true,"
+           "\"seq_len\":%d,\"past_seq_len\":%d,\"d_model\":%d,"
+           "\"vocab_size_en\":%d,\"vocab_size_pt\":%d,"
+           "\"mask_value\":%.2f,\"quant_mode\":\"%s\","
+           "\"param_copy\":%s,\"default_runtime_mode\":\"%s\","
+           "\"enc_partition_bytes\":%u,\"dec_partition_bytes\":%u,"
+           "\"enc_self_test_ok\":%s,\"dec_self_test_ok\":%s,"
+           "\"heap_free\":%u,\"internal_free\":%u,"
+           "\"psram_free\":%u,\"largest_psram_block\":%u}",
            app_ctx.initialized ? "true" : "false",
            app_ctx.initialized ? "true" : "false",
-           kSeqLen, kDModel,
+           kSeqLen, kPastSeqLen, kDModel,
            app_ctx.tokenizer.vocab_size(),
            app_ctx.tokenizer.vocab_size(),
            static_cast<double>(kMaskValue),
-           static_cast<unsigned>(app_ctx.enc_model_bytes),
-           static_cast<unsigned>(app_ctx.dec_model_bytes),
-           static_cast<unsigned>(app_ctx.enc_arena_used),
-           static_cast<unsigned>(kEncoderArenaSize),
-           static_cast<unsigned>(app_ctx.dec_arena_used),
-           static_cast<unsigned>(kDecoderArenaSize),
-           esp_nn_dual_core_active() ? "true" : "false",
+           detected_quant_mode(),
+           kParamCopyToPsram ? "true" : "false",
+           runtime_mode_to_str(kDefaultRuntimeMode),
+           static_cast<unsigned>(app_ctx.enc_partition_bytes),
+           static_cast<unsigned>(app_ctx.dec_partition_bytes),
+           app_ctx.enc_self_test_ok ? "true" : "false",
+           app_ctx.dec_self_test_ok ? "true" : "false",
            static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
-           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
+           static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+  httpd_resp_set_type(req, "application/json; charset=utf-8");
+  return httpd_resp_sendstr(req, body);
+}
+
+static esp_err_t profile_handler(httpd_req_t *req)
+{
+  if (!app_ctx.initialized)
+  {
+    return send_error_json(req, "Modelos nao inicializados");
+  }
+
+  int32_t dummy_src[kSeqLen];
+  for (int i = 0; i < kSeqLen; ++i)
+  {
+    dummy_src[i] = kPadId;
+  }
+  dummy_src[0] = kStartId;
+  dummy_src[1] = 10;
+  dummy_src[2] = 20;
+  dummy_src[3] = kEndId;
+
+  run_translation_from_ids(dummy_src, 4, 1, 1.0f, dl::RUNTIME_MODE_SINGLE_CORE, g_result);
+
+  printf("\n=== PROFILE ENCODER ===\n");
+  app_ctx.enc_model->profile_memory();
+  app_ctx.enc_model->profile_module(true);
+
+  printf("\n=== PROFILE DECODER (1 TOKEN KV-CACHE) ===\n");
+  app_ctx.dec_model->profile_memory();
+  app_ctx.dec_model->profile_module(true);
+
+  char body[384];
+  snprintf(body, sizeof(body),
+           "{\"success\":true,\"message\":\"Perfil impresso na serial\","
+           "\"internal_free\":%u,\"psram_free\":%u,\"largest_psram_block\":%u}",
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
+           static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
   httpd_resp_set_type(req, "application/json; charset=utf-8");
   return httpd_resp_sendstr(req, body);
 }
 
 static esp_err_t root_handler(httpd_req_t *req)
 {
-  char body[512];
+  char body[640];
   snprintf(body, sizeof(body),
            "<!DOCTYPE html><html><body><h1>%s API</h1>"
            "<p><b>GET /status</b></p>"
-           "<p><b>POST /translate</b>: {\"text\":\"...\",\"max_new_tokens\":63}</p>"
-           "<p><b>POST /translate_ids</b>: {\"source_ids\":[2,...,3],\"max_new_tokens\":63}</p>"
+           "<p><b>GET /profile</b></p>"
+           "<p><b>POST /translate</b>: {\"text\":\"...\",\"max_new_tokens\":63,\"runtime_mode\":\"multi\"}</p>"
+           "<p><b>POST /translate_ids</b>: {\"source_ids\":[2,...,3],\"max_new_tokens\":63,\"runtime_mode\":\"multi\"}</p>"
            "</body></html>",
            kAppName);
   httpd_resp_set_type(req, "text/html; charset=utf-8");
@@ -959,11 +1321,16 @@ static esp_err_t translate_handler(httpd_req_t *req)
     repetition_penalty = static_cast<float>(j_rep->valuedouble);
   }
 
-  run_translate_text(j_text->valuestring, max_new_tokens, repetition_penalty, g_result);
+  const dl::runtime_mode_t runtime_mode =
+      parse_runtime_mode(cJSON_GetObjectItemCaseSensitive(root, "runtime_mode"));
+
+  run_translate_text(j_text->valuestring, max_new_tokens,
+                     repetition_penalty, runtime_mode, g_result);
   cJSON_Delete(root);
 
-  printf("Translate %s | src=%u | gen=%u | enc=%.1fms | dec=%.1fms | total=%.1fms | psram=%u\n",
+  printf("Translate %s | mode=%s | src=%u | gen=%u | enc=%.1fms | dec=%.1fms | total=%.1fms | psram=%u\n",
          g_result.success ? "OK" : "ERRO",
+         g_result.runtime_mode_name,
          static_cast<unsigned>(g_result.num_source_tokens),
          static_cast<unsigned>(g_result.num_generated_tokens),
          static_cast<double>(g_result.encoder_us) / 1000.0,
@@ -1036,11 +1403,16 @@ static esp_err_t translate_ids_handler(httpd_req_t *req)
     repetition_penalty = static_cast<float>(j_rep->valuedouble);
   }
 
-  cJSON_Delete(root);
-  run_translate_ids(src_ids, static_cast<size_t>(raw_len), max_new_tokens, repetition_penalty, g_result);
+  const dl::runtime_mode_t runtime_mode =
+      parse_runtime_mode(cJSON_GetObjectItemCaseSensitive(root, "runtime_mode"));
 
-  printf("TranslateIDs %s | src=%u | gen=%u | enc=%.1fms | dec=%.1fms | total=%.1fms\n",
+  cJSON_Delete(root);
+  run_translate_ids(src_ids, static_cast<size_t>(raw_len), max_new_tokens,
+                    repetition_penalty, runtime_mode, g_result);
+
+  printf("TranslateIDs %s | mode=%s | src=%u | gen=%u | enc=%.1fms | dec=%.1fms | total=%.1fms\n",
          g_result.success ? "OK" : "ERRO",
+         g_result.runtime_mode_name,
          static_cast<unsigned>(g_result.num_source_tokens),
          static_cast<unsigned>(g_result.num_generated_tokens),
          static_cast<double>(g_result.encoder_us) / 1000.0,
@@ -1083,6 +1455,11 @@ static void start_server()
       .method = HTTP_GET,
       .handler = status_handler,
       .user_ctx = NULL};
+  httpd_uri_t uri_profile = {
+      .uri = "/profile",
+      .method = HTTP_GET,
+      .handler = profile_handler,
+      .user_ctx = NULL};
   httpd_uri_t uri_root = {
       .uri = "/",
       .method = HTTP_GET,
@@ -1092,6 +1469,7 @@ static void start_server()
   httpd_register_uri_handler(server, &uri_translate);
   httpd_register_uri_handler(server, &uri_translate_ids);
   httpd_register_uri_handler(server, &uri_status);
+  httpd_register_uri_handler(server, &uri_profile);
   httpd_register_uri_handler(server, &uri_root);
 
   printf("=== Servidor HTTP iniciado ===\n");
@@ -1133,9 +1511,7 @@ extern "C" void app_main()
 
   s_wifi_event_group = xEventGroupCreate();
 
-  printf("\n=== %s TensorFlow Lite WiFi API (ESP-IDF) ===\n", kAppName);
-  esp_nn_dual_core_enable();
-  printf("ESP-NN dual-core: %s\n", esp_nn_dual_core_active() ? "ativo" : "inativo");
+  printf("\n=== %s WiFi API (ESP-IDF) ===\n", kAppName);
   print_mem_telemetry();
 
   init_littlefs();

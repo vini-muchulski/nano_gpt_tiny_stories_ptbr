@@ -1,60 +1,59 @@
-# Firmware ESP32-S3 — Tradutor TinyStories EN→PT-BR (`dgx_06` W8A32 `dynamic_int8`)
+# Firmware ESP32-S3 — `v08` ESP-DL (`3.3.18`) + KV-Cache (`L=64`)
 
-Firmware ESP-IDF (via PlatformIO) que executa o Transformer `dgx_06` (`len64_dynamic_int8`, **W8A32**: pesos `INT8` + ativações `FP32`, `L=64`, `d_model=128`, `L=2`, `H=4`, `FFN=256`, `vocab=8192` bilíngue com 3-way Weight Tying) com TensorFlow Lite Micro (`v1.4.4`), SIMD `esp-nn` no `FULLY_CONNECTED` híbrido (`F32 × I8 → F32`) e tokenização `ByteLevel` BPE 8k on-device via LittleFS.
+Firmware ESP-IDF 5.5 (PlatformIO) para executar o tradutor EN→PT-BR **`dgx_v08_pth_tinystories_jin_hf`** (`6E/2D`, `d=128`, GQA `4/2`, `SwiGLU=384`, `RMSNorm`, `RoPE`, `QK-Norm`, `2,72M` params) no **ESP32-S3 N16R8** (16 MB Flash QIO + 8 MB PSRAM OPI) usando **`espressif/esp-dl ==3.3.18`** com **KV-cache explícito (1 token/passo no decoder)**.
 
-## Artefatos em `data/` (LittleFS)
+## Layout da Flash (`partitions.csv` — 16 MB)
 
-- `enc_dyn8.tflite` (`1.36 MB`, de `len64_dynamic_int8_encoder.tflite`)
-- `dec_dyn8.tflite` (`2.68 MB`, de `len64_dynamic_int8_decoder.tflite`)
-- `tokenizer.json` (`542 KB`, ByteLevel BPE 8k bilíngue compartilhado EN/PT)
+| Partição | Tipo / Subtipo | Offset | Tamanho | Uso |
+|---|---|---:|---:|---|
+| `app` | `app / ota_0` | `0x010000` | `3,94 MB` | Código do firmware (`pio run -t upload`) |
+| `enc_mod` | `data / spiffs` | `0x400000` | `3,00 MB` | `enc_esp32s3_w8a8.espdl` (ou `w8a16`) |
+| `dec_mod` | `data / spiffs` | `0x700000` | `3,00 MB` | `dec_esp32s3_w8a8.espdl` (ou `w8a16`) |
+| `littlefs` | `data / littlefs` | `0xA00000` | `5,94 MB` | Somente `data/tokenizer.json` (`542 KB`) |
 
-## Contrato dos Modelos (`dynamic_int8`, `L=64`, `mask=-20.0`)
+Os modelos são gravados uma única vez em `enc_mod` e `dec_mod` e carregados via `fbs::MODEL_LOCATION_IN_FLASH_PARTITION` (`param_copy=true`). Recompilar/subir o código (`pio run -t upload`) não regrava os `.espdl` nem o LittleFS, e alternar `w8a8` ↔ `w8a16` exige apenas regravar `0x400000` e `0x700000`.
 
-- **Encoder (`82` ops):** entradas `source_ids [1,64] int32` e `encoder_attn_bias [1,1,1,64] float32`; saída `[1,64,128] float32`. Arena medida / reservada: `278.648` / `524.288 B` (`272.1` / `512 KB`).
-- **Decoder (`139` ops):** entradas `decoder_ids [1,64] int32`, `cross_attn_bias [1,1,1,64] float32`, `encoder_outputs [1,64,128] float32`, `step_idx [1] int32`; saída `logits [1,8192] float32`. Arena medida / reservada: `550.872` / `786.432 B` (`538.0` / `768 KB`).
-- **Operadores (`12` ops):** `ADD`, `BATCH_MATMUL`, `DEQUANTIZE`, `FULLY_CONNECTED` (híbrido `F32 × I8 → F32`, `accum_depth ∈ {128, 256}`), `GATHER`, `MEAN`, `MUL`, `RESHAPE`, `RSQRT`, `SOFTMAX`, `SUB`, `TRANSPOSE`.
-- **Dependência compartilhada (`firmware/components/tflite-lib`):** usa `hybrid-fc-f32-i8-esp-nn.patch` para `FULLY_CONNECTED` `F32 × I8 → F32` com `esp_nn_dot_s8_unaligned_esp32s3`.
+## Otimizações Implementadas
 
-## Desempenho, Memória e Paridade Medidos (ESP32-S3)
+- **KV-cache 1-token em `INT8`/`INT16` sem requantização na CPU:** fast-path `memcpy` para `cross_k/v` (`16 KiB` em INT8) e escrita incremental de `256 B/passo` (`new_self_k/v → past_self_k/v`); fallback automático com rescaling se expoentes divergirem.
+- **Proteção contra `MEMORY_MANAGER_GREEDY`:** buffers persistentes de `cross_kv` e `past_self_kv` em PSRAM (alinhados a 16 B) recopiados antes de cada passo do decoder.
+- **`self_attn_bias` em `O(1)` por passo** e **`argmax` direto em `int8_t`/`int16_t`** quando `repetition_penalty <= 1.0`.
+- **Dual-core configurável em runtime:** parâmetro `"runtime_mode": "multi" | "auto" | "single"` em `/translate` e `/translate_ids` (padrão `multi`).
+- **Auto-teste e profiling:** `model->test()` no boot + endpoint `GET /profile` (`profile_memory()` e `profile_module(true)` na serial).
 
-- **Memória livre pós-boot:** `2.671.028 B` (`2,55 MB`) PSRAM, `2.895.791 B` heap geral (`~224,8 KB` RAM interna), estável sem vazamento entre requisições.
-- **Latência:** Encoder `367,1–373,0 ms`; Decoder `631,1–639,9 ms/token` (`~1,57 tok/s`); traduções de 10–16 tokens em `7,3–11,1 s`, com streaming lossless no monitor serial.
-- **Paridade (`check_parity.py` vs. LiteRT `BUILTIN_REF`):**
-  - `source_ids match`: **`4/4 True`** (`BpeTokenizer` ByteLevel 8k C++ 100% bit-exact com `tokenizers<1.0.0`).
-  - `target_ids match`: **`4/4 True`** (traduções idênticas ao PC, com acentos e pontuação preservados):
-    - `"Era uma vez um pequeno gato que adorava brincar no parque."`
-    - `"O menino abriu a porta e viu uma grande bola vermelha esperando por ele."`
-    - `"Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo."`
-    - `"Primejou de chover, então correram de volta para dentro de casa."`
-- **Teste de parágrafo (`39 -> 38` tokens, `25,1 s`, `634,7 ms/tok`, `eos=True`):**
-  - EN: `"Once there was a cat who was very sleepy. She wanted to go and see the stadium, but she was too sleepy to walk. So she decided to crawl instead."`
-  - PT: `"Havia uma vez uma gata que estava muito sonolenta. Ela queria ir ver o estádio, mas estava muito cansada para caminhar. Então, ela decidiu rastejar em vez disso."`
+## Passos de Build e Gravação (VS Code PlatformIO ou CLI)
 
-## API HTTP
+No VS Code (`Project Tasks → esp32s3`):
+1. **General → Upload** (compila e grava tabela de partições + firmware).
+2. **Platform → Upload Filesystem Image** (grava `data/tokenizer.json` 1×).
+3. **Custom → Upload Models W8A8** (grava `assets/enc_esp32s3_w8a8.espdl` em `0x400000` e `assets/dec_esp32s3_w8a8.espdl` em `0x700000` 1×). Para testar `w8a16`, clique em **Custom → Upload Models W8A16**.
+4. **General → Monitor** (conferir IP, `self-test: OK` e PSRAM livre).
 
-- `GET /`: resumo dos endpoints.
-- `GET /status`: estado de inicialização, arenas usadas, dual-core e heap/PSRAM livre.
-- `POST /translate`: recebe `{"text": "...", "max_new_tokens": 63, "repetition_penalty": 1.0}` e retorna tradução, IDs, hash FNV-1a do encoder e latências em microssegundos.
-- `POST /translate_ids`: recebe `{"source_ids": [2, ..., 3], "max_new_tokens": 63}` para validação de paridade numérica sem tokenização.
-
-## Execução
-
+Via CLI em `firmware/esp-dl-firmware/esp_dl_dgx_v08_kvcache/`:
 ```bash
-cd firmware/esp32-s3-code-v6-len64_dynamic_int8
-pio run -e esp32s3
-pio run -e esp32s3 -t upload
-pio run -e esp32s3 -t uploadfs
-pio device monitor -e esp32s3
+pio run -t upload
+pio run -t uploadfs
+pio run -t upload_models_w8a8
+pio device monitor
 ```
 
-Cliente de teste:
+### Nas recompilações seguintes (só altera o código)
+Clique em **Upload** (ou `pio run -t upload`).
+
+### Trocar para `v08 QAT w8a16` (sem recompilar o firmware)
+Clique em **Custom → Upload Models W8A16** (ou `pio run -t upload_models_w8a16`).
+
+## Testes via HTTP
 
 ```bash
-ESP32_IP=<IP_DO_ESP32> python3 python/teste_inferencia.py
+ESP32_IP=192.168.10.12 python3 python/teste_inferencia.py
+ESP32_IP=192.168.10.12 python3 python/teste_inferencia.py --runtime-mode single
+ESP32_IP=192.168.10.12 python3 python/teste_inferencia.py --runtime-mode auto
+curl http://192.168.10.12/profile
 ```
 
-Paridade PC (`BUILTIN_REF`) vs. ESP32-S3:
-
+### Paridade contra PC (`.venv_espdl` ativo)
 ```bash
-ESP32_IP=<IP_DO_ESP32> uv run --with numpy --with ai-edge-litert --with "tokenizers<1.0.0" python/check_parity.py
+ESP32_IP=192.168.10.12 python3 python/check_parity.py --mode onnx_fp32
+ESP32_IP=192.168.10.12 python3 python/check_parity.py --mode w8a8
 ```
