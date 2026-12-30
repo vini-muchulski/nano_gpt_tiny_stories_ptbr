@@ -9,7 +9,7 @@ Firmware ESP-IDF 5.5 (PlatformIO) para executar o tradutor EN→PT-BR **`dgx_v08
 | `app` | `app / ota_0` | `0x010000` | `3,94 MB` | Código do firmware (`pio run -t upload`) |
 | `enc_mod` | `data / spiffs` | `0x400000` | `3,00 MB` | `enc_esp32s3_w8a8.espdl` (ou `w8a16`) |
 | `dec_mod` | `data / spiffs` | `0x700000` | `3,00 MB` | `dec_esp32s3_w8a8.espdl` (ou `w8a16`) |
-| `littlefs` | `data / littlefs` | `0xA00000` | `5,94 MB` | Somente `data/tokenizer.json` (`542 KB`) |
+| `littlefs` | `data / littlefs` | `0xA00000` | `5,94 MB` | `data/tokenizer.json` (`542 KB`) + `data/emb_table.bin` (`1,00 MB`) |
 
 Os modelos são gravados uma única vez em `enc_mod` e `dec_mod` e carregados via `fbs::MODEL_LOCATION_IN_FLASH_PARTITION` (`param_copy=true`). Recompilar/subir o código (`pio run -t upload`) não regrava os `.espdl` nem o LittleFS, e alternar `w8a8` ↔ `w8a16` exige apenas regravar `0x400000` e `0x700000`.
 
@@ -25,7 +25,7 @@ Os modelos são gravados uma única vez em `enc_mod` e `dec_mod` e carregados vi
 
 No VS Code (`Project Tasks → esp32s3`):
 1. **General → Upload** (compila e grava tabela de partições + firmware).
-2. **Platform → Upload Filesystem Image** (grava `data/tokenizer.json` 1×).
+2. **Platform → Upload Filesystem Image** (grava `data/tokenizer.json` + `data/emb_table.bin` 1×).
 3. **Custom → Upload Models W8A8** (grava `assets/enc_esp32s3_w8a8.espdl` em `0x400000` e `assets/dec_esp32s3_w8a8.espdl` em `0x700000` 1×). Para testar `w8a16`, clique em **Custom → Upload Models W8A16**.
 4. **General → Monitor** (conferir IP, `self-test: OK` e PSRAM livre).
 

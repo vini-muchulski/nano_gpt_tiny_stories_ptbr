@@ -27,7 +27,6 @@ ESP_DL_SUPPORTED_OPS: frozenset[str] = frozenset(
         "Equal",
         "Exp",
         "Flatten",
-        "Gather",
         "Gemm",
         "GlobalAveragePool",
         "Greater",
@@ -76,7 +75,6 @@ ESP_DL_SUPPORTED_OPS: frozenset[str] = frozenset(
         "Slice",
         "Softmax",
         "SpaceToDepth",
-        "Split",
         "Sqrt",
         "Squeeze",
         "Sub",
@@ -133,7 +131,9 @@ def apply_rotary_tables(
     sin: torch.Tensor,
     half_dim: int,
 ) -> torch.Tensor:
-    x1, x2 = torch.split(inputs, half_dim, dim=-1)
+    head_dim = half_dim * 2
+    x1 = inputs[:, :, :, 0:half_dim]
+    x2 = inputs[:, :, :, half_dim:head_dim]
     out1 = x1 * cos - x2 * sin
     out2 = x2 * cos + x1 * sin
     return torch.cat((out1, out2), dim=-1)
@@ -496,6 +496,10 @@ class TransformerStateContainer(nn.Module):
             elif isinstance(module, nn.RMSNorm):
                 nn.init.ones_(module.weight)
 
+    def scaled_embedding_weight(self) -> torch.Tensor:
+        scale = math.sqrt(float(self.config.d_model))
+        return (self.encoder.embedding.weight.detach().cpu().float() * scale).contiguous()
+
     @torch.inference_mode()
     def reference_forward(
         self,
@@ -716,9 +720,6 @@ class EncoderKVExportModule(nn.Module):
             raise ValueError("EncoderKVExportModule espera num_decoder_layers=2")
         self.seq_len = seq_len
         self.d_model = cfg.d_model
-        self.embed_scale = math.sqrt(float(cfg.d_model))
-        self.embedding = nn.Embedding(cfg.vocab_size, cfg.d_model)
-        self.embedding.weight.data.copy_(container.encoder.embedding.weight.detach())
         cos, sin = build_rotary_tables(seq_len, cfg.d_model // cfg.num_heads, cfg.rope_theta)
         self.register_buffer("rope_cos", cos)
         self.register_buffer("rope_sin", sin)
@@ -735,10 +736,10 @@ class EncoderKVExportModule(nn.Module):
 
     def forward(
         self,
-        source_ids: torch.Tensor,
+        encoder_embeds: torch.Tensor,
         encoder_attn_bias: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        x = self.embedding(source_ids) * self.embed_scale
+        x = encoder_embeds
         for layer in self.encoder_layers:
             x = layer(x, encoder_attn_bias, self.seq_len, self.rope_cos, self.rope_sin)
         enc_out = self.final_norm(x)
@@ -761,13 +762,6 @@ class DecoderKVStepExportModule(nn.Module):
         self.src_len = src_len
         self.tgt_len = tgt_len
         self.d_model = cfg.d_model
-        self.half_head_depth = (cfg.d_model // cfg.num_heads) // 2
-        self.embed_scale = math.sqrt(float(cfg.d_model))
-        self.embedding = nn.Embedding(cfg.vocab_size, cfg.d_model)
-        self.embedding.weight.data.copy_(container.decoder.embedding.weight.detach())
-        cos, sin = build_rotary_tables(tgt_len, cfg.d_model // cfg.num_heads, cfg.rope_theta)
-        self.register_buffer("rope_cos_table", cos.reshape(tgt_len, self.half_head_depth))
-        self.register_buffer("rope_sin_table", sin.reshape(tgt_len, self.half_head_depth))
         self.decoder_layers = nn.ModuleList(
             [ExportDecoderLayerStep(layer) for layer in container.decoder.decoder_layers]
         )
@@ -777,8 +771,9 @@ class DecoderKVStepExportModule(nn.Module):
 
     def forward(
         self,
-        token_id: torch.Tensor,
-        step_idx: torch.Tensor,
+        token_embed: torch.Tensor,
+        rope_cos: torch.Tensor,
+        rope_sin: torch.Tensor,
         self_attn_bias: torch.Tensor,
         cross_attn_bias: torch.Tensor,
         past_self_k_0: torch.Tensor,
@@ -790,15 +785,8 @@ class DecoderKVStepExportModule(nn.Module):
         cross_k_1: torch.Tensor,
         cross_v_1: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        x = self.embedding(token_id) * self.embed_scale
-        rope_cos = torch.index_select(self.rope_cos_table, dim=0, index=step_idx).reshape(
-            1, 1, 1, self.half_head_depth
-        )
-        rope_sin = torch.index_select(self.rope_sin_table, dim=0, index=step_idx).reshape(
-            1, 1, 1, self.half_head_depth
-        )
         x, new_self_k_0, new_self_v_0 = self.decoder_layers[0](
-            x,
+            token_embed,
             past_self_k_0,
             past_self_v_0,
             cross_k_0,

@@ -13,17 +13,20 @@ import torch
 
 from data_utils import (
     ENCODER_INPUT_NAMES,
+    PAD_ID,
     SAMPLE_TEST_SENTENCES,
     START_ID,
     ExportTokenizer,
     build_decoder_step_tensors,
     build_encoder_tensors,
+    build_numpy_rotary_tables,
     get_decoder_input_names,
     get_decoder_output_names,
     get_encoder_output_names,
     init_empty_self_kv_cache,
     resolve_tokenizer_path,
     save_json,
+    save_quantized_embedding_table,
     update_self_kv_cache_inplace,
 )
 from model_export import (
@@ -149,8 +152,12 @@ def verify_kv_cache_equivalence(
     container: TransformerStateContainer,
     encoder_mod: EncoderKVExportModule,
     decoder_mod: DecoderKVStepExportModule,
-    enc_src: torch.Tensor,
+    src_ids_padded: torch.Tensor,
+    enc_embeds: torch.Tensor,
     enc_bias: torch.Tensor,
+    emb_table_fp32: np.ndarray,
+    rope_cos_table: np.ndarray,
+    rope_sin_table: np.ndarray,
     prefix_tokens: list[int],
     seq_len: int,
     mask_value: float,
@@ -161,12 +168,12 @@ def verify_kv_cache_equivalence(
     dec_prefix_tensor = torch.tensor([prefix_tokens], dtype=torch.int64)
     with torch.inference_mode():
         ref_logits = container.reference_forward(
-            enc_src,
+            src_ids_padded,
             enc_bias,
             dec_prefix_tensor,
             mask_value=mask_value,
         )
-        cross_kv = encoder_mod(enc_src, enc_bias)
+        cross_kv = encoder_mod(enc_embeds, enc_bias)
         past_self_kv = init_empty_self_kv_cache(
             cfg.num_decoder_layers,
             cfg.num_kv_heads,
@@ -178,6 +185,9 @@ def verify_kv_cache_equivalence(
             dec_inputs = build_decoder_step_tensors(
                 tok,
                 step,
+                emb_table_fp32,
+                rope_cos_table,
+                rope_sin_table,
                 enc_bias,
                 past_self_kv,
                 cross_kv,
@@ -207,7 +217,7 @@ def verify_kv_cache_equivalence(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Exporta EncoderKV e DecoderKVStep PyTorch (v08) para ONNX FP32 compatível com ESP-DL."
+        description="Exporta EncoderKV e DecoderKVStep PyTorch (v08, sem Gather/Split) para ONNX FP32 compatível com ESP-DL."
     )
     parser.add_argument("--weights", type=Path, default=None)
     parser.add_argument("--pilot", action="store_true")
@@ -215,6 +225,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seq-len", type=int, default=64)
     parser.add_argument("--mask-value", type=float, default=-20.0)
     parser.add_argument("--opset", type=int, default=23)
+    parser.add_argument("--emb-bits", type=int, default=8, choices=(8, 16))
     parser.add_argument("--no-dynamo", action="store_true")
     parser.add_argument("--simplify", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=None)
@@ -244,6 +255,12 @@ def main(argv: list[str] | None = None) -> int:
         pilot_seed=args.seed,
     )
 
+    emb_table_fp32 = container.scaled_embedding_weight().numpy()
+    emb_fp32_path = out_dir / "emb_table_fp32.npy"
+    np.save(emb_fp32_path, emb_table_fp32)
+    emb_bin_path = out_dir / "emb_table.bin"
+    emb_meta = save_quantized_embedding_table(emb_bin_path, emb_table_fp32, bits=args.emb_bits)
+
     try:
         tok_path = resolve_tokenizer_path(args.tokenizer_path, export_dir)
         tok = ExportTokenizer(tok_path)
@@ -251,23 +268,37 @@ def main(argv: list[str] | None = None) -> int:
     except FileNotFoundError:
         sample_src_ids = [START_ID, 10, 20, 30, 40, 3]
 
-    enc_src, enc_bias = build_encoder_tensors(sample_src_ids, args.seq_len, args.mask_value)
+    src_padded_np = np.full((1, args.seq_len), PAD_ID, dtype=np.int64)
+    n_src = min(len(sample_src_ids), args.seq_len)
+    src_padded_np[0, :n_src] = sample_src_ids[:n_src]
+    src_padded_tensor = torch.from_numpy(src_padded_np)
+
+    enc_embeds, enc_bias = build_encoder_tensors(
+        sample_src_ids, args.seq_len, emb_table_fp32, args.mask_value
+    )
     head_depth = model_cfg.d_model // model_cfg.num_heads
+    rope_cos_table, rope_sin_table = build_numpy_rotary_tables(
+        args.seq_len, head_depth, model_cfg.rope_theta
+    )
     sample_prefix = [START_ID, 15, 25]
 
     kv_parity = verify_kv_cache_equivalence(
         container,
         encoder_mod,
         decoder_mod,
-        enc_src,
+        src_padded_tensor,
+        enc_embeds,
         enc_bias,
+        emb_table_fp32,
+        rope_cos_table,
+        rope_sin_table,
         sample_prefix,
         seq_len=args.seq_len,
         mask_value=args.mask_value,
     )
 
     with torch.inference_mode():
-        sample_cross_kv = encoder_mod(enc_src, enc_bias)
+        sample_cross_kv = encoder_mod(enc_embeds, enc_bias)
         past_self_kv = init_empty_self_kv_cache(
             model_cfg.num_decoder_layers,
             model_cfg.num_kv_heads,
@@ -278,6 +309,9 @@ def main(argv: list[str] | None = None) -> int:
             warm_inputs = build_decoder_step_tensors(
                 warm_tok,
                 warm_step,
+                emb_table_fp32,
+                rope_cos_table,
+                rope_sin_table,
                 enc_bias,
                 past_self_kv,
                 sample_cross_kv,
@@ -291,6 +325,9 @@ def main(argv: list[str] | None = None) -> int:
     dec_inputs = build_decoder_step_tensors(
         sample_prefix[-1],
         len(sample_prefix) - 1,
+        emb_table_fp32,
+        rope_cos_table,
+        rope_sin_table,
         enc_bias,
         past_self_kv,
         sample_cross_kv,
@@ -309,7 +346,7 @@ def main(argv: list[str] | None = None) -> int:
     use_dynamo = not args.no_dynamo
     _export_single_onnx(
         encoder_mod,
-        (enc_src, enc_bias),
+        (enc_embeds, enc_bias),
         enc_onnx_path,
         enc_input_names,
         enc_output_names,
@@ -330,18 +367,20 @@ def main(argv: list[str] | None = None) -> int:
 
     enc_info = inspect_onnx_graph(enc_onnx_path)
     dec_info = inspect_onnx_graph(dec_onnx_path)
-    enc_parity = verify_onnx_parity(encoder_mod, enc_onnx_path, (enc_src, enc_bias), enc_input_names)
+    enc_parity = verify_onnx_parity(encoder_mod, enc_onnx_path, (enc_embeds, enc_bias), enc_input_names)
     dec_parity = verify_onnx_parity(decoder_mod, dec_onnx_path, dec_inputs, dec_input_names)
 
     manifest = {
         "source": meta,
         "kv_cache": True,
+        "external_embedding": True,
         "seq_len": args.seq_len,
         "past_seq_len": args.seq_len - 1,
         "mask_value": args.mask_value,
         "opset": args.opset,
         "dynamo": use_dynamo,
         "simplified": args.simplify,
+        "embedding_table": emb_meta,
         "kv_cache_parity_fp32": kv_parity,
         "encoder": {**enc_info, "parity_fp32": enc_parity},
         "decoder": {**dec_info, "parity_fp32": dec_parity},
@@ -355,7 +394,7 @@ def main(argv: list[str] | None = None) -> int:
             f"Operadores fora da matriz ESP-DL encontrados: "
             f"enc={enc_info['unsupported_espdl_ops']} dec={dec_info['unsupported_espdl_ops']}"
         )
-    print(f"ONNX FP32 (KV-cache) validado e salvo em: {out_dir}")
+    print(f"ONNX FP32 (KV-cache sem Gather/Split) validado e salvo em: {out_dir}")
     return 0
 
 

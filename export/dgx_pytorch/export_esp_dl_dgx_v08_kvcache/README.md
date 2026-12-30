@@ -2,15 +2,17 @@
 
 Pipeline autocontida para exportar o Transformer PyTorch **`dgx_v08_pth_tinystories_jin_hf`** (`6E / 2D`, `d_model=128`, **GQA 2:1 `H=4, kv_heads=2`**, `SwiGLU=384`, Pre-Norm `RMSNorm`, `RoPE`, `QK-Norm`, sem bias, `vocab=8192` ByteLevel, **`2.722.944` params** — compatível com `best_model_base.pt` e `best_model_qat_w8a8.pt`) em grafos estáticos **EncoderKV** e **DecoderKVStep (1 token por passo)** para **ESP-DL (`3.3.18`)** no ESP32-S3.
 
-## Contrato dos Grafos (KV-Cache Explícito, `L=64`)
+## Contrato dos Grafos (KV-Cache Explícito sem `Gather`/`Split`, `L=64`)
 
-- **GQA sem `Expand` / `Tile`:** atenção agrupada via reshape 4D (`[1, 2, 2*q_len, 32]`), evitando duplicação de `K/V` e operadores fora da matriz ESP-DL.
-- **`RMSNormalization` nativo (`opset 23`):** evita `Div`/`Sqrt` INT8 e `NaN` em `w8a8`.
+- **Compatibilidade 100% stock com `espressif/esp-dl ==3.3.18`:**
+  - Sem `Gather` dinâmico (`dl_module_gather.hpp` exige `indices` constante) — embeddings pré-escalados (`embedding.weight * sqrt(128)`) exportados em `emb_table.bin` único (`1,00 MB` INT8 PoT, eliminando duplicação entre Encoder e Decoder e economizando `~1 MB` de PSRAM).
+  - Sem `Split` no RoPE (`dl_module_split.hpp` trata `num_outputs` como tamanho de fatia) — substituído por `Slice` com limites constantes explícitos (`0:16` e `16:32`).
+  - GQA sem `Expand` / `Tile` (reshape 4D `[1, 2, 2*q_len, 32]`) e `RMSNormalization` nativo (`opset 23`).
 - **`encoder.onnx` / `enc_esp32s3_{mode}.espdl` (roda 1× por tradução):**
-  - Entradas: `source_ids [1, 64]` (`int64`), `encoder_attn_bias [1, 1, 1, 64]` (`float32`).
+  - Entradas: `encoder_embeds [1, 64, 128]`, `encoder_attn_bias [1, 1, 1, 64]` (`float32`).
   - Saídas: `cross_k_0, cross_v_0, cross_k_1, cross_v_1` (`[1, 2, 64, 32]` cada — já projetados e com `k_norm` aplicado).
 - **`decoder.onnx` / `dec_esp32s3_{mode}.espdl` (roda 1× por token gerado):**
-  - Entradas (`12`): `token_id [1, 1]` (`int64`), `step_idx [1]` (`int64`), `self_attn_bias [1, 1, 1, 64]`, `cross_attn_bias [1, 1, 1, 64]`, e para cada camada `i ∈ {0, 1}`: `past_self_k_{i}, past_self_v_{i} [1, 2, 63, 32]`, `cross_k_{i}, cross_v_{i} [1, 2, 64, 32]`.
+  - Entradas (`13`): `token_embed [1, 1, 128]`, `rope_cos [1, 1, 1, 16]`, `rope_sin [1, 1, 1, 16]`, `self_attn_bias [1, 1, 1, 64]`, `cross_attn_bias [1, 1, 1, 64]`, e para cada camada `i ∈ {0, 1}`: `past_self_k_{i}, past_self_v_{i} [1, 2, 63, 32]`, `cross_k_{i}, cross_v_{i} [1, 2, 64, 32]`.
   - Saídas (`5`): `logits [1, 8192]`, `new_self_k_0, new_self_v_0, new_self_k_1, new_self_v_1` (`[1, 2, 1, 32]` cada).
   - Atualização de cache no host/firmware: escrever `new_self_k/v_{i}` na fatia `[:, :, step, :]` de `past_self_k/v_{i}` (sem `ScatterND` no grafo).
   - Máscara `self_attn_bias`: `0.0` em `0..step-1` e na última coluna `63` (onde `new_self_k/v` é concatenado); `-20.0` em `step..62`.

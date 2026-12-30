@@ -1,7 +1,9 @@
 import argparse
 import json
+import math
 import os
 from pathlib import Path
+import struct
 import sys
 import urllib.request
 
@@ -27,10 +29,14 @@ PAST_SEQ_LEN = SEQ_LEN - 1
 NUM_DECODER_LAYERS = 2
 NUM_KV_HEADS = 2
 HEAD_DEPTH = 32
+ROPE_THETA = 10000.0
 PAD_ID = 0
 START_ID = 2
 END_ID = 3
 MASK_VALUE = -20.0
+EMB_MAGIC_INT8 = 0x384D4556
+EMB_MAGIC_INT16 = 0x324D4556
+EMB_HEADER_FMT = "<IIIi"
 
 DEFAULT_SENTENCES = [
     "Once upon a time there was a little cat who loved to play in the park.",
@@ -40,8 +46,9 @@ DEFAULT_SENTENCES = [
 ]
 
 DECODER_INPUT_NAMES = [
-    "token_id",
-    "step_idx",
+    "token_embed",
+    "rope_cos",
+    "rope_sin",
     "self_attn_bias",
     "cross_attn_bias",
     "past_self_k_0",
@@ -75,22 +82,50 @@ def encode_sentence(tok: Tokenizer, text: str) -> list[int]:
     return ids
 
 
+def load_emb_table_bin(path: Path) -> np.ndarray:
+    raw = path.read_bytes()
+    header_size = struct.calcsize(EMB_HEADER_FMT)
+    magic, vocab_size, d_model, exponent = struct.unpack(EMB_HEADER_FMT, raw[:header_size])
+    if magic == EMB_MAGIC_INT8:
+        dtype = np.int8
+    elif magic == EMB_MAGIC_INT16:
+        dtype = np.int16
+    else:
+        raise ValueError(f"Magic invalido em {path}: 0x{magic:08x}")
+    q_arr = np.frombuffer(raw, dtype=dtype, offset=header_size).reshape(vocab_size, d_model)
+    return q_arr.astype(np.float32) * np.float32(math.ldexp(1.0, exponent))
+
+
+def build_rope_tables() -> tuple[np.ndarray, np.ndarray]:
+    inv_freq = 1.0 / np.power(
+        ROPE_THETA,
+        np.arange(0, HEAD_DEPTH, 2, dtype=np.float32) / float(HEAD_DEPTH),
+    )
+    positions = np.arange(SEQ_LEN, dtype=np.float32)
+    freqs = np.outer(positions, inv_freq)
+    return np.cos(freqs).astype(np.float32), np.sin(freqs).astype(np.float32)
+
+
 def run_pc_onnx_fp32(
     enc_sess: ort.InferenceSession,
     dec_sess: ort.InferenceSession,
     tok: Tokenizer,
+    emb_table: np.ndarray,
+    rope_cos: np.ndarray,
+    rope_sin: np.ndarray,
     src_ids: list[int],
     max_tokens: int,
 ) -> dict:
-    src_arr = np.full((1, SEQ_LEN), PAD_ID, dtype=np.int64)
-    src_arr[0, : len(src_ids)] = src_ids
-    cross_bias = ((src_arr[0] == PAD_ID).astype(np.float32) * np.float32(MASK_VALUE)).reshape(
+    src_arr = np.full((SEQ_LEN,), PAD_ID, dtype=np.int64)
+    src_arr[: len(src_ids)] = src_ids
+    enc_embeds = emb_table[src_arr][None, :, :].astype(np.float32, copy=True)
+    cross_bias = ((src_arr == PAD_ID).astype(np.float32) * np.float32(MASK_VALUE)).reshape(
         1, 1, 1, SEQ_LEN
     )
 
     cross_kv = enc_sess.run(
         None,
-        {"source_ids": src_arr, "encoder_attn_bias": cross_bias},
+        {"encoder_embeds": enc_embeds, "encoder_attn_bias": cross_bias},
     )
     past_self_kv = [
         np.zeros((1, NUM_KV_HEADS, PAST_SEQ_LEN, HEAD_DEPTH), dtype=np.float32)
@@ -108,8 +143,9 @@ def run_pc_onnx_fp32(
         if step > 0:
             self_bias[0, 0, 0, step - 1] = 0.0
         inputs = [
-            np.array([[current_token]], dtype=np.int64),
-            np.array([step], dtype=np.int64),
+            emb_table[current_token].reshape(1, 1, -1).astype(np.float32, copy=True),
+            rope_cos[step].reshape(1, 1, 1, -1).astype(np.float32, copy=True),
+            rope_sin[step].reshape(1, 1, 1, -1).astype(np.float32, copy=True),
             self_bias,
             cross_bias,
             past_self_kv[0],
@@ -143,12 +179,21 @@ def build_ppq_runner(onnx_dir: Path, mode: str, tok_path: Path):
         sys.path.append(str(EXPORT_SCRIPT_DIR))
     from tempfile import TemporaryDirectory
 
-    from data_utils import ExportTokenizer, load_calibration_and_test_pairs, resolve_dataset_dir
+    from data_utils import (
+        ExportTokenizer,
+        build_numpy_rotary_tables,
+        load_calibration_and_test_pairs,
+        load_quantized_embedding_table_fp32,
+        resolve_dataset_dir,
+    )
     from evaluate_espdl import _make_ppq_runners, translate_greedy_runner
     from quantize_espdl import _build_calib_samples_from_pairs, quantize_onnx_component
 
     enc_onnx = onnx_dir / "encoder.onnx"
     dec_onnx = onnx_dir / "decoder.onnx"
+    emb_table, _ = load_quantized_embedding_table_fp32(onnx_dir / "emb_table.bin")
+    rope_cos, rope_sin = build_numpy_rotary_tables(SEQ_LEN, HEAD_DEPTH, ROPE_THETA)
+
     dataset_dir = resolve_dataset_dir(None, EXPORT_SCRIPT_DIR)
     exp_tok = ExportTokenizer(tok_path)
     calib_pairs, _ = load_calibration_and_test_pairs(
@@ -159,6 +204,9 @@ def build_ppq_runner(onnx_dir: Path, mode: str, tok_path: Path):
         tokenizer=exp_tok,
         enc_onnx_path=enc_onnx,
         dec_onnx_path=dec_onnx,
+        emb_table=emb_table,
+        rope_cos_table=rope_cos,
+        rope_sin_table=rope_sin,
         seq_len=SEQ_LEN,
         mask_value=MASK_VALUE,
         num_decoder_layers=NUM_DECODER_LAYERS,
@@ -179,7 +227,6 @@ def build_ppq_runner(onnx_dir: Path, mode: str, tok_path: Path):
             device="cpu",
             export_test_values=False,
             dispatch_json=None,
-            emb_int8_in_w8a16=True,
         )
         dec_graph, _ = quantize_onnx_component(
             dec_onnx,
@@ -190,7 +237,6 @@ def build_ppq_runner(onnx_dir: Path, mode: str, tok_path: Path):
             device="cpu",
             export_test_values=False,
             dispatch_json=None,
-            emb_int8_in_w8a16=True,
         )
     run_enc, run_dec = _make_ppq_runners(enc_graph, dec_graph, device="cpu")
 
@@ -200,6 +246,9 @@ def build_ppq_runner(onnx_dir: Path, mode: str, tok_path: Path):
             run_dec,
             text,
             exp_tok,
+            emb_table,
+            rope_cos,
+            rope_sin,
             SEQ_LEN,
             MASK_VALUE,
             NUM_DECODER_LAYERS,
@@ -221,7 +270,7 @@ def first_diff_index(a: list[int], b: list[int]) -> int | None:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--ip", default=os.environ.get("ESP32_IP", "192.168.10.12"))
+    parser.add_argument("--ip", default=os.environ.get("ESP32_IP", "192.168.10.5"))
     parser.add_argument("--max-tokens", type=int, default=63)
     parser.add_argument("--onnx-dir", type=Path, default=DEFAULT_ONNX_DIR)
     parser.add_argument("--mode", choices=("onnx_fp32", "w8a8", "w8a16"), default="onnx_fp32")
@@ -239,10 +288,15 @@ def main():
         dec_sess = ort.InferenceSession(
             str(args.onnx_dir / "decoder.onnx"), providers=["CPUExecutionProvider"]
         )
+        emb_table = load_emb_table_bin(args.onnx_dir / "emb_table.bin")
+        rope_cos, rope_sin = build_rope_tables()
         pc_runner = None
     else:
         enc_sess = None
         dec_sess = None
+        emb_table = None
+        rope_cos = None
+        rope_sin = None
         pc_runner = build_ppq_runner(args.onnx_dir, args.mode, tok_path)
 
     base_url = f"http://{args.ip}"
@@ -251,7 +305,9 @@ def main():
     for text in sentences:
         pc_src = encode_sentence(tok, text)
         if args.mode == "onnx_fp32":
-            pc = run_pc_onnx_fp32(enc_sess, dec_sess, tok, pc_src, args.max_tokens)
+            pc = run_pc_onnx_fp32(
+                enc_sess, dec_sess, tok, emb_table, rope_cos, rope_sin, pc_src, args.max_tokens
+            )
         else:
             pc = pc_runner(text)
 

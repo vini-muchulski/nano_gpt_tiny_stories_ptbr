@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import math
 import random
+import struct
 from pathlib import Path
 from typing import Sequence
 
@@ -17,7 +19,11 @@ UNK_ID = 1
 START_ID = 2
 END_ID = 3
 
-ENCODER_INPUT_NAMES: tuple[str, ...] = ("source_ids", "encoder_attn_bias")
+EMB_MAGIC_INT8 = 0x384D4556
+EMB_MAGIC_INT16 = 0x324D4556
+EMB_HEADER_FMT = "<IIIi"
+
+ENCODER_INPUT_NAMES: tuple[str, ...] = ("encoder_embeds", "encoder_attn_bias")
 
 SAMPLE_TEST_SENTENCES: tuple[str, ...] = (
     "Once upon a time there was a little cat who loved to play in the park.",
@@ -36,7 +42,7 @@ def get_encoder_output_names(num_decoder_layers: int) -> list[str]:
 
 
 def get_decoder_input_names(num_decoder_layers: int) -> list[str]:
-    names = ["token_id", "step_idx", "self_attn_bias", "cross_attn_bias"]
+    names = ["token_embed", "rope_cos", "rope_sin", "self_attn_bias", "cross_attn_bias"]
     for layer_idx in range(num_decoder_layers):
         names.extend(
             [
@@ -113,6 +119,78 @@ class ExportTokenizer:
         return self._tok.decode([int(x) for x in ids], skip_special_tokens=True)
 
 
+def save_quantized_embedding_table(
+    path: Path,
+    scaled_weight: np.ndarray,
+    bits: int = 8,
+) -> dict[str, int | float | str]:
+    if bits not in (8, 16):
+        raise ValueError("bits deve ser 8 ou 16")
+    arr = np.ascontiguousarray(scaled_weight, dtype=np.float32)
+    vocab_size, d_model = arr.shape
+    qmax = 127 if bits == 8 else 32767
+    qmin = -128 if bits == 8 else -32768
+    max_abs = float(np.max(np.abs(arr)))
+    exponent = 0 if max_abs <= 0.0 else int(math.ceil(math.log2(max_abs / float(qmax))))
+    inv_scale = math.ldexp(1.0, -exponent)
+    quant = np.clip(np.floor(arr * inv_scale + 0.5), qmin, qmax)
+    q_arr = quant.astype(np.int8 if bits == 8 else np.int16)
+    magic = EMB_MAGIC_INT8 if bits == 8 else EMB_MAGIC_INT16
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as stream:
+        stream.write(struct.pack(EMB_HEADER_FMT, magic, vocab_size, d_model, exponent))
+        stream.write(q_arr.tobytes())
+
+    return {
+        "file": path.name,
+        "bits": bits,
+        "vocab_size": int(vocab_size),
+        "d_model": int(d_model),
+        "exponent": exponent,
+        "scale": math.ldexp(1.0, exponent),
+        "size_bytes": path.stat().st_size,
+    }
+
+
+def load_quantized_embedding_table_fp32(path: Path) -> tuple[np.ndarray, dict[str, int]]:
+    raw = path.read_bytes()
+    header_size = struct.calcsize(EMB_HEADER_FMT)
+    magic, vocab_size, d_model, exponent = struct.unpack(EMB_HEADER_FMT, raw[:header_size])
+    if magic == EMB_MAGIC_INT8:
+        bits = 8
+        dtype = np.int8
+    elif magic == EMB_MAGIC_INT16:
+        bits = 16
+        dtype = np.int16
+    else:
+        raise ValueError(f"Magic invalido em {path}: 0x{magic:08x}")
+    q_arr = np.frombuffer(raw, dtype=dtype, offset=header_size).reshape(vocab_size, d_model)
+    table = q_arr.astype(np.float32) * np.float32(math.ldexp(1.0, exponent))
+    return table, {
+        "bits": bits,
+        "vocab_size": int(vocab_size),
+        "d_model": int(d_model),
+        "exponent": int(exponent),
+    }
+
+
+def build_numpy_rotary_tables(
+    seq_len: int,
+    head_dim: int,
+    theta: float = 10000.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    inv_freq = 1.0 / np.power(
+        theta,
+        np.arange(0, head_dim, 2, dtype=np.float32) / float(head_dim),
+    )
+    positions = np.arange(seq_len, dtype=np.float32)
+    freqs = np.outer(positions, inv_freq)
+    cos = np.cos(freqs).astype(np.float32)
+    sin = np.sin(freqs).astype(np.float32)
+    return cos, sin
+
+
 def load_parquet_pairs(
     glob_pattern: Path,
     max_samples: int | None = None,
@@ -176,13 +254,15 @@ def load_calibration_and_test_pairs(
 def build_encoder_tensors(
     src_ids: Sequence[int],
     src_len: int,
+    emb_table: np.ndarray,
     mask_value: float = -20.0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    src = np.full((1, src_len), PAD_ID, dtype=np.int64)
+    src = np.full((src_len,), PAD_ID, dtype=np.int64)
     n = min(len(src_ids), src_len)
-    src[0, :n] = src_ids[:n]
+    src[:n] = src_ids[:n]
+    embeds = emb_table[src][None, :, :].astype(np.float32, copy=True)
     bias = np.where(src == PAD_ID, mask_value, 0.0).astype(np.float32).reshape(1, 1, 1, src_len)
-    return torch.from_numpy(src), torch.from_numpy(bias)
+    return torch.from_numpy(embeds), torch.from_numpy(bias)
 
 
 def init_empty_self_kv_cache(
@@ -224,6 +304,9 @@ def build_self_attn_bias(
 def build_decoder_step_tensors(
     token_id: int,
     step: int,
+    emb_table: np.ndarray,
+    rope_cos_table: np.ndarray,
+    rope_sin_table: np.ndarray,
     cross_attn_bias: torch.Tensor,
     past_self_kv: Sequence[torch.Tensor],
     cross_kv: Sequence[torch.Tensor],
@@ -231,13 +314,20 @@ def build_decoder_step_tensors(
     mask_value: float = -20.0,
     clone_state: bool = False,
 ) -> tuple[torch.Tensor, ...]:
-    tok_tensor = torch.tensor([[int(token_id)]], dtype=torch.int64)
-    step_tensor = torch.tensor([int(step)], dtype=torch.int64)
+    tok_embed = emb_table[int(token_id)].reshape(1, 1, -1).astype(np.float32, copy=True)
+    cos_step = rope_cos_table[int(step)].reshape(1, 1, 1, -1).astype(np.float32, copy=True)
+    sin_step = rope_sin_table[int(step)].reshape(1, 1, 1, -1).astype(np.float32, copy=True)
     self_bias = build_self_attn_bias(step, tgt_len, mask_value)
     cross_bias = cross_attn_bias.clone() if clone_state else cross_attn_bias
 
     num_layers = len(past_self_kv) // 2
-    tensors: list[torch.Tensor] = [tok_tensor, step_tensor, self_bias, cross_bias]
+    tensors: list[torch.Tensor] = [
+        torch.from_numpy(tok_embed),
+        torch.from_numpy(cos_step),
+        torch.from_numpy(sin_step),
+        self_bias,
+        cross_bias,
+    ]
     for layer_idx in range(num_layers):
         pk = past_self_kv[2 * layer_idx]
         pv = past_self_kv[2 * layer_idx + 1]

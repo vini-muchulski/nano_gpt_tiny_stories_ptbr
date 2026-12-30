@@ -30,8 +30,12 @@ const int serverPort = 80;
 constexpr const char *kAppName = "TinyStories EN-PT v08 ESP-DL KV-Cache";
 constexpr const char *kMountPath = "/littlefs";
 constexpr const char *kTokenizerPath = "/littlefs/tokenizer.json";
+constexpr const char *kEmbTablePath = "/littlefs/emb_table.bin";
 constexpr const char *kEncoderPartition = "enc_mod";
 constexpr const char *kDecoderPartition = "dec_mod";
+
+constexpr uint32_t kEmbMagicInt8 = 0x384D4556u;
+constexpr uint32_t kEmbMagicInt16 = 0x324D4556u;
 
 constexpr int kSeqLen = 64;
 constexpr int kPastSeqLen = kSeqLen - 1;
@@ -39,6 +43,8 @@ constexpr int kDModel = 128;
 constexpr int kNumDecoderLayers = 2;
 constexpr int kNumKvHeads = 2;
 constexpr int kHeadDepth = 32;
+constexpr int kHalfHeadDepth = kHeadDepth / 2;
+constexpr float kRopeTheta = 10000.0f;
 constexpr int kVocabSize = 8192;
 constexpr int kKvTensorCount = kNumDecoderLayers * 2;
 constexpr size_t kCrossKvElements =
@@ -80,17 +86,47 @@ constexpr const char *kNewSelfKvNames[kKvTensorCount] = {
     "new_self_v_1",
 };
 
+struct EmbTableHeader
+{
+  uint32_t magic;
+  uint32_t vocab_size;
+  uint32_t d_model;
+  int32_t exponent;
+};
+
+static_assert(sizeof(EmbTableHeader) == 16, "EmbTableHeader deve ter 16 bytes");
+
+struct EmbTable
+{
+  uint8_t *data;
+  size_t bytes;
+  dl::dtype_t dtype;
+  int bits;
+  int exponent;
+  int vocab_size;
+  int d_model;
+};
+
+struct RopeBuffers
+{
+  uint8_t *cos_data;
+  uint8_t *sin_data;
+  size_t cos_row_bytes;
+  size_t sin_row_bytes;
+};
+
 struct EncoderTensors
 {
-  dl::TensorBase *source_ids;
+  dl::TensorBase *embeds;
   dl::TensorBase *attn_bias;
   dl::TensorBase *cross_kv[kKvTensorCount];
 };
 
 struct DecoderTensors
 {
-  dl::TensorBase *token_id;
-  dl::TensorBase *step_idx;
+  dl::TensorBase *token_embed;
+  dl::TensorBase *rope_cos;
+  dl::TensorBase *rope_sin;
   dl::TensorBase *self_attn_bias;
   dl::TensorBase *cross_attn_bias;
   dl::TensorBase *past_self_kv[kKvTensorCount];
@@ -115,6 +151,8 @@ struct AppContext
   size_t dec_partition_bytes;
   bool enc_self_test_ok;
   bool dec_self_test_ok;
+  EmbTable emb_table;
+  RopeBuffers rope_bufs;
   EncoderTensors enc_tensors;
   DecoderTensors dec_tensors;
   KvCacheBuffers kv_bufs;
@@ -306,21 +344,43 @@ static void *allocate_aligned_psram(size_t size)
   return ptr;
 }
 
-static void copy_quant_elements(uint8_t *dst_raw,
-                                dl::dtype_t dst_dtype,
-                                int dst_exp,
-                                size_t dst_offset,
-                                dl::TensorBase *src,
-                                size_t src_offset,
-                                size_t count)
+static void write_quant_scalar(uint8_t *dst_raw, dl::dtype_t dst_dtype,
+                               int dst_exp, size_t idx, float value)
 {
-  const dl::dtype_t src_dtype = src->get_dtype();
-  const int src_exp = src->get_exponent();
+  if (dst_dtype == dl::DATA_TYPE_FLOAT)
+  {
+    reinterpret_cast<float *>(dst_raw)[idx] = value;
+    return;
+  }
+  const float scaled = value * std::ldexp(1.0f, -dst_exp);
+  const float q = std::floor(scaled + 0.5f);
+  if (dst_dtype == dl::DATA_TYPE_INT8)
+  {
+    reinterpret_cast<int8_t *>(dst_raw)[idx] =
+        static_cast<int8_t>(std::clamp(q, -128.0f, 127.0f));
+  }
+  else if (dst_dtype == dl::DATA_TYPE_INT16)
+  {
+    reinterpret_cast<int16_t *>(dst_raw)[idx] =
+        static_cast<int16_t>(std::clamp(q, -32768.0f, 32767.0f));
+  }
+}
+
+static void copy_quant_raw(uint8_t *dst_raw,
+                           dl::dtype_t dst_dtype,
+                           int dst_exp,
+                           size_t dst_offset,
+                           const uint8_t *src_raw,
+                           dl::dtype_t src_dtype,
+                           int src_exp,
+                           size_t src_offset,
+                           size_t count)
+{
   if (src_dtype == dst_dtype && (dst_dtype == dl::DATA_TYPE_FLOAT || src_exp == dst_exp))
   {
     const size_t elem_sz = dtype_byte_size(dst_dtype);
     memcpy(dst_raw + dst_offset * elem_sz,
-           tensor_raw_ptr(src) + src_offset * elem_sz,
+           src_raw + src_offset * elem_sz,
            count * elem_sz);
     return;
   }
@@ -329,13 +389,19 @@ static void copy_quant_elements(uint8_t *dst_raw,
   const float inv_dst_scale = (dst_dtype == dl::DATA_TYPE_FLOAT) ? 1.0f : std::ldexp(1.0f, -dst_exp);
   const float combined = src_scale * inv_dst_scale;
 
-  const int8_t *src_i8 = (src_dtype == dl::DATA_TYPE_INT8) ? src->get_element_ptr<int8_t>() + src_offset : nullptr;
-  const int16_t *src_i16 = (src_dtype == dl::DATA_TYPE_INT16) ? src->get_element_ptr<int16_t>() + src_offset : nullptr;
-  const float *src_f32 = (src_dtype == dl::DATA_TYPE_FLOAT) ? src->get_element_ptr<float>() + src_offset : nullptr;
+  const int8_t *src_i8 =
+      (src_dtype == dl::DATA_TYPE_INT8) ? reinterpret_cast<const int8_t *>(src_raw) + src_offset : nullptr;
+  const int16_t *src_i16 =
+      (src_dtype == dl::DATA_TYPE_INT16) ? reinterpret_cast<const int16_t *>(src_raw) + src_offset : nullptr;
+  const float *src_f32 =
+      (src_dtype == dl::DATA_TYPE_FLOAT) ? reinterpret_cast<const float *>(src_raw) + src_offset : nullptr;
 
-  int8_t *dst_i8 = (dst_dtype == dl::DATA_TYPE_INT8) ? reinterpret_cast<int8_t *>(dst_raw) + dst_offset : nullptr;
-  int16_t *dst_i16 = (dst_dtype == dl::DATA_TYPE_INT16) ? reinterpret_cast<int16_t *>(dst_raw) + dst_offset : nullptr;
-  float *dst_f32 = (dst_dtype == dl::DATA_TYPE_FLOAT) ? reinterpret_cast<float *>(dst_raw) + dst_offset : nullptr;
+  int8_t *dst_i8 =
+      (dst_dtype == dl::DATA_TYPE_INT8) ? reinterpret_cast<int8_t *>(dst_raw) + dst_offset : nullptr;
+  int16_t *dst_i16 =
+      (dst_dtype == dl::DATA_TYPE_INT16) ? reinterpret_cast<int16_t *>(dst_raw) + dst_offset : nullptr;
+  float *dst_f32 =
+      (dst_dtype == dl::DATA_TYPE_FLOAT) ? reinterpret_cast<float *>(dst_raw) + dst_offset : nullptr;
 
   for (size_t i = 0; i < count; ++i)
   {
@@ -368,6 +434,160 @@ static void copy_quant_elements(uint8_t *dst_raw,
       dst_f32[i] = val;
     }
   }
+}
+
+static void copy_quant_elements(uint8_t *dst_raw,
+                                dl::dtype_t dst_dtype,
+                                int dst_exp,
+                                size_t dst_offset,
+                                dl::TensorBase *src,
+                                size_t src_offset,
+                                size_t count)
+{
+  copy_quant_raw(dst_raw, dst_dtype, dst_exp, dst_offset,
+                 tensor_raw_ptr(src), src->get_dtype(), src->get_exponent(),
+                 src_offset, count);
+}
+
+static void write_embedding_row(dl::TensorBase *dst_tensor, size_t dst_row, int32_t token_id)
+{
+  const int32_t safe_id = (token_id >= 0 && token_id < app_ctx.emb_table.vocab_size) ? token_id : kPadId;
+  const size_t src_offset = static_cast<size_t>(safe_id) * kDModel;
+  const size_t dst_offset = dst_row * kDModel;
+  copy_quant_raw(tensor_raw_ptr(dst_tensor),
+                 dst_tensor->get_dtype(),
+                 dst_tensor->get_exponent(),
+                 dst_offset,
+                 app_ctx.emb_table.data,
+                 app_ctx.emb_table.dtype,
+                 app_ctx.emb_table.exponent,
+                 src_offset,
+                 kDModel);
+}
+
+static bool load_embedding_table(const char *path)
+{
+  FILE *f = fopen(path, "rb");
+  if (!f)
+  {
+    printf("ERRO: Falha ao abrir tabela de embeddings %s\n", path);
+    return false;
+  }
+
+  EmbTableHeader hdr = {};
+  if (fread(&hdr, 1, sizeof(hdr), f) != sizeof(hdr))
+  {
+    fclose(f);
+    printf("ERRO: Cabecalho invalido em %s\n", path);
+    return false;
+  }
+
+  dl::dtype_t dtype = dl::DATA_TYPE_UNDEFINED;
+  int bits = 0;
+  if (hdr.magic == kEmbMagicInt8)
+  {
+    dtype = dl::DATA_TYPE_INT8;
+    bits = 8;
+  }
+  else if (hdr.magic == kEmbMagicInt16)
+  {
+    dtype = dl::DATA_TYPE_INT16;
+    bits = 16;
+  }
+  else
+  {
+    fclose(f);
+    printf("ERRO: Magic invalido em %s (0x%08x)\n", path, static_cast<unsigned>(hdr.magic));
+    return false;
+  }
+
+  if (hdr.vocab_size != static_cast<uint32_t>(kVocabSize) ||
+      hdr.d_model != static_cast<uint32_t>(kDModel))
+  {
+    fclose(f);
+    printf("ERRO: Dimensoes de embedding incompativeis (%u x %u)\n",
+           static_cast<unsigned>(hdr.vocab_size),
+           static_cast<unsigned>(hdr.d_model));
+    return false;
+  }
+
+  const size_t body_bytes =
+      static_cast<size_t>(hdr.vocab_size) * hdr.d_model * dtype_byte_size(dtype);
+  uint8_t *buf = static_cast<uint8_t *>(allocate_aligned_psram(body_bytes));
+  if (!buf)
+  {
+    fclose(f);
+    printf("ERRO: Falha ao alocar %u B em PSRAM para %s\n",
+           static_cast<unsigned>(body_bytes), path);
+    return false;
+  }
+
+  const size_t rd = fread(buf, 1, body_bytes, f);
+  fclose(f);
+  if (rd != body_bytes)
+  {
+    free(buf);
+    printf("ERRO: Leitura incompleta de %s (%u/%u)\n",
+           path, static_cast<unsigned>(rd), static_cast<unsigned>(body_bytes));
+    return false;
+  }
+
+  app_ctx.emb_table.data = buf;
+  app_ctx.emb_table.bytes = body_bytes;
+  app_ctx.emb_table.dtype = dtype;
+  app_ctx.emb_table.bits = bits;
+  app_ctx.emb_table.exponent = static_cast<int>(hdr.exponent);
+  app_ctx.emb_table.vocab_size = static_cast<int>(hdr.vocab_size);
+  app_ctx.emb_table.d_model = static_cast<int>(hdr.d_model);
+
+  printf("Embeddings carregados: %dx%d | int%d | exp=%d | %u B\n",
+         app_ctx.emb_table.vocab_size,
+         app_ctx.emb_table.d_model,
+         app_ctx.emb_table.bits,
+         app_ctx.emb_table.exponent,
+         static_cast<unsigned>(app_ctx.emb_table.bytes));
+  return true;
+}
+
+static bool init_rope_tables()
+{
+  const dl::dtype_t cos_dt = app_ctx.dec_tensors.rope_cos->get_dtype();
+  const dl::dtype_t sin_dt = app_ctx.dec_tensors.rope_sin->get_dtype();
+  const int cos_exp = app_ctx.dec_tensors.rope_cos->get_exponent();
+  const int sin_exp = app_ctx.dec_tensors.rope_sin->get_exponent();
+
+  app_ctx.rope_bufs.cos_row_bytes = static_cast<size_t>(kHalfHeadDepth) * dtype_byte_size(cos_dt);
+  app_ctx.rope_bufs.sin_row_bytes = static_cast<size_t>(kHalfHeadDepth) * dtype_byte_size(sin_dt);
+
+  const size_t cos_total = static_cast<size_t>(kSeqLen) * app_ctx.rope_bufs.cos_row_bytes;
+  const size_t sin_total = static_cast<size_t>(kSeqLen) * app_ctx.rope_bufs.sin_row_bytes;
+
+  app_ctx.rope_bufs.cos_data = static_cast<uint8_t *>(allocate_aligned_psram(cos_total));
+  app_ctx.rope_bufs.sin_data = static_cast<uint8_t *>(allocate_aligned_psram(sin_total));
+  if (!app_ctx.rope_bufs.cos_data || !app_ctx.rope_bufs.sin_data)
+  {
+    printf("ERRO: Falha ao alocar tabelas RoPE\n");
+    return false;
+  }
+
+  float inv_freq[kHalfHeadDepth];
+  for (int j = 0; j < kHalfHeadDepth; ++j)
+  {
+    inv_freq[j] = 1.0f / std::pow(kRopeTheta,
+                                  static_cast<float>(2 * j) / static_cast<float>(kHeadDepth));
+  }
+
+  for (int pos = 0; pos < kSeqLen; ++pos)
+  {
+    for (int j = 0; j < kHalfHeadDepth; ++j)
+    {
+      const float angle = static_cast<float>(pos) * inv_freq[j];
+      const size_t idx = static_cast<size_t>(pos) * kHalfHeadDepth + static_cast<size_t>(j);
+      write_quant_scalar(app_ctx.rope_bufs.cos_data, cos_dt, cos_exp, idx, std::cos(angle));
+      write_quant_scalar(app_ctx.rope_bufs.sin_data, sin_dt, sin_exp, idx, std::sin(angle));
+    }
+  }
+  return true;
 }
 
 static void wifi_event_handler(void *arg, esp_event_base_t event_base,
@@ -465,11 +685,11 @@ static bool validate_tensor_shape_and_dtype(dl::TensorBase *tensor,
 
 static bool validate_encoder_tensors(dl::Model &model, EncoderTensors &t)
 {
-  t.source_ids = model.get_input("source_ids");
+  t.embeds = model.get_input("encoder_embeds");
   t.attn_bias = model.get_input("encoder_attn_bias");
 
   if (!validate_tensor_shape_and_dtype(
-          t.source_ids, "source_ids", {1, kSeqLen}, dl::DATA_TYPE_INT64, false) ||
+          t.embeds, "encoder_embeds", {1, kSeqLen, kDModel}, dl::DATA_TYPE_INT8, true) ||
       !validate_tensor_shape_and_dtype(
           t.attn_bias, "encoder_attn_bias", {1, 1, 1, kSeqLen}, dl::DATA_TYPE_FLOAT, false))
   {
@@ -491,16 +711,19 @@ static bool validate_encoder_tensors(dl::Model &model, EncoderTensors &t)
 
 static bool validate_decoder_tensors(dl::Model &model, DecoderTensors &t)
 {
-  t.token_id = model.get_input("token_id");
-  t.step_idx = model.get_input("step_idx");
+  t.token_embed = model.get_input("token_embed");
+  t.rope_cos = model.get_input("rope_cos");
+  t.rope_sin = model.get_input("rope_sin");
   t.self_attn_bias = model.get_input("self_attn_bias");
   t.cross_attn_bias = model.get_input("cross_attn_bias");
   t.logits = model.get_output("logits");
 
   if (!validate_tensor_shape_and_dtype(
-          t.token_id, "token_id", {1, 1}, dl::DATA_TYPE_INT64, false) ||
+          t.token_embed, "token_embed", {1, 1, kDModel}, dl::DATA_TYPE_INT8, true) ||
       !validate_tensor_shape_and_dtype(
-          t.step_idx, "step_idx", {1}, dl::DATA_TYPE_INT64, false) ||
+          t.rope_cos, "rope_cos", {1, 1, 1, kHalfHeadDepth}, dl::DATA_TYPE_INT8, true) ||
+      !validate_tensor_shape_and_dtype(
+          t.rope_sin, "rope_sin", {1, 1, 1, kHalfHeadDepth}, dl::DATA_TYPE_INT8, true) ||
       !validate_tensor_shape_and_dtype(
           t.self_attn_bias, "self_attn_bias", {1, 1, 1, kSeqLen}, dl::DATA_TYPE_FLOAT, false) ||
       !validate_tensor_shape_and_dtype(
@@ -608,7 +831,9 @@ static bool init_encoder_model()
            app_ctx.enc_self_test_ok ? "OK" : "SKIP/FAIL", test_ret);
   }
 
-  printf("Encoder pronto | cross_kv dtype=%s | exps=[%d,%d,%d,%d]\n",
+  printf("Encoder pronto | emb_in=%s(exp=%d) | cross_kv=%s exps=[%d,%d,%d,%d]\n",
+         dtype_name(app_ctx.enc_tensors.embeds->get_dtype()),
+         app_ctx.enc_tensors.embeds->get_exponent(),
          dtype_name(app_ctx.enc_tensors.cross_kv[0]->get_dtype()),
          app_ctx.enc_tensors.cross_kv[0]->get_exponent(),
          app_ctx.enc_tensors.cross_kv[1]->get_exponent(),
@@ -651,17 +876,13 @@ static bool init_decoder_model()
            app_ctx.dec_self_test_ok ? "OK" : "SKIP/FAIL", test_ret);
   }
 
-  printf("Decoder pronto | logits dtype=%s exp=%d | past_exps=[%d,%d,%d,%d] | new_exps=[%d,%d,%d,%d]\n",
+  printf("Decoder pronto | emb_in=%s(exp=%d) | logits=%s(exp=%d) | rope_exp=[%d,%d]\n",
+         dtype_name(app_ctx.dec_tensors.token_embed->get_dtype()),
+         app_ctx.dec_tensors.token_embed->get_exponent(),
          dtype_name(app_ctx.dec_tensors.logits->get_dtype()),
          app_ctx.dec_tensors.logits->get_exponent(),
-         app_ctx.dec_tensors.past_self_kv[0]->get_exponent(),
-         app_ctx.dec_tensors.past_self_kv[1]->get_exponent(),
-         app_ctx.dec_tensors.past_self_kv[2]->get_exponent(),
-         app_ctx.dec_tensors.past_self_kv[3]->get_exponent(),
-         app_ctx.dec_tensors.new_self_kv[0]->get_exponent(),
-         app_ctx.dec_tensors.new_self_kv[1]->get_exponent(),
-         app_ctx.dec_tensors.new_self_kv[2]->get_exponent(),
-         app_ctx.dec_tensors.new_self_kv[3]->get_exponent());
+         app_ctx.dec_tensors.rope_cos->get_exponent(),
+         app_ctx.dec_tensors.rope_sin->get_exponent());
   return true;
 }
 
@@ -673,11 +894,19 @@ static bool initialize_app()
   {
     return false;
   }
+  if (!load_embedding_table(kEmbTablePath))
+  {
+    return false;
+  }
   if (!init_encoder_model())
   {
     return false;
   }
   if (!init_decoder_model())
+  {
+    return false;
+  }
+  if (!init_rope_tables())
   {
     return false;
   }
@@ -858,7 +1087,6 @@ static void run_translation_from_ids(const int32_t *source_ids,
   result.runtime_mode_name = runtime_mode_to_str(runtime_mode);
   const int64_t t_enc0 = esp_timer_get_time();
 
-  int64_t *enc_src = app_ctx.enc_tensors.source_ids->get_element_ptr<int64_t>();
   float *enc_bias = app_ctx.enc_tensors.attn_bias->get_element_ptr<float>();
   float cross_attn_bias[kSeqLen];
 
@@ -866,7 +1094,7 @@ static void run_translation_from_ids(const int32_t *source_ids,
   {
     const int32_t id = source_ids[i];
     result.source_ids[i] = id;
-    enc_src[i] = static_cast<int64_t>(id);
+    write_embedding_row(app_ctx.enc_tensors.embeds, static_cast<size_t>(i), id);
     const float bias = (id == kPadId) ? kMaskValue : 0.0f;
     enc_bias[i] = bias;
     cross_attn_bias[i] = bias;
@@ -921,10 +1149,13 @@ static void run_translation_from_ids(const int32_t *source_ids,
       self_attn_bias[step - 1] = 0.0f;
     }
 
-    app_ctx.dec_tensors.token_id->get_element_ptr<int64_t>()[0] =
-        static_cast<int64_t>(current_token);
-    app_ctx.dec_tensors.step_idx->get_element_ptr<int64_t>()[0] =
-        static_cast<int64_t>(step);
+    write_embedding_row(app_ctx.dec_tensors.token_embed, 0, current_token);
+    memcpy(tensor_raw_ptr(app_ctx.dec_tensors.rope_cos),
+           app_ctx.rope_bufs.cos_data + static_cast<size_t>(step) * app_ctx.rope_bufs.cos_row_bytes,
+           app_ctx.rope_bufs.cos_row_bytes);
+    memcpy(tensor_raw_ptr(app_ctx.dec_tensors.rope_sin),
+           app_ctx.rope_bufs.sin_data + static_cast<size_t>(step) * app_ctx.rope_bufs.sin_row_bytes,
+           app_ctx.rope_bufs.sin_row_bytes);
     memcpy(app_ctx.dec_tensors.self_attn_bias->get_element_ptr<float>(),
            self_attn_bias, sizeof(self_attn_bias));
     memcpy(app_ctx.dec_tensors.cross_attn_bias->get_element_ptr<float>(),
@@ -1197,13 +1428,14 @@ static esp_err_t send_translation_response(httpd_req_t *req, const TranslationRe
 
 static esp_err_t status_handler(httpd_req_t *req)
 {
-  char body[896];
+  char body[1024];
   snprintf(body, sizeof(body),
            "{\"success\":%s,\"model_initialized\":%s,"
-           "\"runtime\":\"esp-dl\",\"kv_cache\":true,"
+           "\"runtime\":\"esp-dl\",\"kv_cache\":true,\"external_embedding\":true,"
            "\"seq_len\":%d,\"past_seq_len\":%d,\"d_model\":%d,"
            "\"vocab_size_en\":%d,\"vocab_size_pt\":%d,"
            "\"mask_value\":%.2f,\"quant_mode\":\"%s\","
+           "\"emb_table_bits\":%d,\"emb_table_exp\":%d,\"emb_table_bytes\":%u,"
            "\"param_copy\":%s,\"default_runtime_mode\":\"%s\","
            "\"enc_partition_bytes\":%u,\"dec_partition_bytes\":%u,"
            "\"enc_self_test_ok\":%s,\"dec_self_test_ok\":%s,"
@@ -1216,6 +1448,9 @@ static esp_err_t status_handler(httpd_req_t *req)
            app_ctx.tokenizer.vocab_size(),
            static_cast<double>(kMaskValue),
            detected_quant_mode(),
+           app_ctx.emb_table.bits,
+           app_ctx.emb_table.exponent,
+           static_cast<unsigned>(app_ctx.emb_table.bytes),
            kParamCopyToPsram ? "true" : "false",
            runtime_mode_to_str(kDefaultRuntimeMode),
            static_cast<unsigned>(app_ctx.enc_partition_bytes),

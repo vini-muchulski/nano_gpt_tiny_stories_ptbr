@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Callable
 
+import numpy as np
 import onnxruntime as ort
 import torch
 import torch.nn.functional as F
@@ -20,9 +21,11 @@ from data_utils import (
     ExportTokenizer,
     build_decoder_step_tensors,
     build_encoder_tensors,
+    build_numpy_rotary_tables,
     get_decoder_input_names,
     init_empty_self_kv_cache,
     load_calibration_and_test_pairs,
+    load_quantized_embedding_table_fp32,
     resolve_dataset_dir,
     resolve_tokenizer_path,
     save_json,
@@ -48,10 +51,10 @@ def _make_ort_runners(
     dec_sess = ort.InferenceSession(str(dec_onnx), providers=["CPUExecutionProvider"])
     dec_input_names = get_decoder_input_names(num_decoder_layers)
 
-    def run_enc(src: torch.Tensor, bias: torch.Tensor) -> tuple[torch.Tensor, ...]:
+    def run_enc(embeds: torch.Tensor, bias: torch.Tensor) -> tuple[torch.Tensor, ...]:
         outs = enc_sess.run(
             None,
-            {"source_ids": src.numpy(), "encoder_attn_bias": bias.numpy()},
+            {"encoder_embeds": embeds.numpy(), "encoder_attn_bias": bias.numpy()},
         )
         return tuple(torch.from_numpy(arr) for arr in outs)
 
@@ -69,8 +72,8 @@ def _make_ppq_runners(enc_graph: Any, dec_graph: Any, device: str) -> tuple[EncF
     enc_exec = TorchExecutor(graph=enc_graph, device=device)
     dec_exec = TorchExecutor(graph=dec_graph, device=device)
 
-    def run_enc(src: torch.Tensor, bias: torch.Tensor) -> tuple[torch.Tensor, ...]:
-        outs = enc_exec.forward(inputs=[src.to(device), bias.to(device)])
+    def run_enc(embeds: torch.Tensor, bias: torch.Tensor) -> tuple[torch.Tensor, ...]:
+        outs = enc_exec.forward(inputs=[embeds.to(device), bias.to(device)])
         return tuple(out.detach().cpu().float() for out in outs)
 
     def run_dec(*dec_inputs: torch.Tensor) -> tuple[torch.Tensor, ...]:
@@ -85,6 +88,9 @@ def evaluate_teacher_forced(
     run_dec: DecFn,
     pairs: list[tuple[str, str]],
     tokenizer: ExportTokenizer,
+    emb_table: np.ndarray,
+    rope_cos_table: np.ndarray,
+    rope_sin_table: np.ndarray,
     seq_len: int,
     mask_value: float,
     num_decoder_layers: int,
@@ -98,8 +104,8 @@ def evaluate_teacher_forced(
     for src_text, tgt_text in pairs:
         src_ids = tokenizer.encode(src_text, max_length=seq_len)
         tgt_ids = tokenizer.encode(tgt_text, max_length=seq_len)
-        src_tensor, bias_tensor = build_encoder_tensors(src_ids, seq_len, mask_value)
-        cross_kv = run_enc(src_tensor, bias_tensor)
+        enc_embeds, bias_tensor = build_encoder_tensors(src_ids, seq_len, emb_table, mask_value)
+        cross_kv = run_enc(enc_embeds, bias_tensor)
         past_self_kv = init_empty_self_kv_cache(
             num_decoder_layers,
             num_kv_heads,
@@ -113,6 +119,9 @@ def evaluate_teacher_forced(
             dec_inputs = build_decoder_step_tensors(
                 tgt_ids[step],
                 step,
+                emb_table,
+                rope_cos_table,
+                rope_sin_table,
                 bias_tensor,
                 past_self_kv,
                 cross_kv,
@@ -144,6 +153,9 @@ def translate_greedy_runner(
     run_dec: DecFn,
     text: str,
     tokenizer: ExportTokenizer,
+    emb_table: np.ndarray,
+    rope_cos_table: np.ndarray,
+    rope_sin_table: np.ndarray,
     seq_len: int,
     mask_value: float,
     num_decoder_layers: int,
@@ -151,8 +163,8 @@ def translate_greedy_runner(
     head_depth: int,
 ) -> tuple[str, list[int]]:
     src_ids = tokenizer.encode(text, max_length=seq_len)
-    src_tensor, bias_tensor = build_encoder_tensors(src_ids, seq_len, mask_value)
-    cross_kv = run_enc(src_tensor, bias_tensor)
+    enc_embeds, bias_tensor = build_encoder_tensors(src_ids, seq_len, emb_table, mask_value)
+    cross_kv = run_enc(enc_embeds, bias_tensor)
     past_self_kv = init_empty_self_kv_cache(
         num_decoder_layers,
         num_kv_heads,
@@ -166,6 +178,9 @@ def translate_greedy_runner(
         dec_inputs = build_decoder_step_tensors(
             current_token,
             step,
+            emb_table,
+            rope_cos_table,
+            rope_sin_table,
             bias_tensor,
             past_self_kv,
             cross_kv,
@@ -189,6 +204,9 @@ def evaluate_generation(
     run_dec: DecFn,
     pairs: list[tuple[str, str]],
     tokenizer: ExportTokenizer,
+    emb_table: np.ndarray,
+    rope_cos_table: np.ndarray,
+    rope_sin_table: np.ndarray,
     seq_len: int,
     mask_value: float,
     num_decoder_layers: int,
@@ -204,6 +222,9 @@ def evaluate_generation(
             run_dec,
             src_text,
             tokenizer,
+            emb_table,
+            rope_cos_table,
+            rope_sin_table,
             seq_len,
             mask_value,
             num_decoder_layers,
@@ -227,7 +248,7 @@ def evaluate_generation(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Avalia ONNX FP32 vs. simulação ESP-PPQ (KV-cache, w8a8/w8a16/w16a16/none) no teste."
+        description="Avalia ONNX FP32 vs. simulação ESP-PPQ (KV-cache sem Gather/Split) no teste."
     )
     parser.add_argument("--onnx-dir", type=Path, required=True)
     parser.add_argument("--modes", nargs="+", default=["w8a8", "w8a16"], choices=VALID_MODES)
@@ -242,7 +263,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dataset-dir", type=Path, default=None)
     parser.add_argument("--encoder-dispatch-json", type=Path, default=None)
     parser.add_argument("--decoder-dispatch-json", type=Path, default=None)
-    parser.add_argument("--keep-emb-int16", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
     return parser
 
@@ -253,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
     onnx_dir = args.onnx_dir.resolve()
     enc_onnx = onnx_dir / "encoder.onnx"
     dec_onnx = onnx_dir / "decoder.onnx"
+    emb_bin = onnx_dir / "emb_table.bin"
+    emb_fp32_npy = onnx_dir / "emb_table_fp32.npy"
     onnx_manifest = json.loads((onnx_dir / "onnx_manifest.json").read_text(encoding="utf-8"))
 
     seq_len = int(onnx_manifest["seq_len"])
@@ -261,6 +283,11 @@ def main(argv: list[str] | None = None) -> int:
     num_decoder_layers = int(model_cfg["num_decoder_layers"])
     num_kv_heads = int(model_cfg["num_kv_heads"])
     head_depth = int(model_cfg["d_model"]) // int(model_cfg["num_heads"])
+    rope_theta = float(model_cfg["rope_theta"])
+
+    emb_table_quant, _ = load_quantized_embedding_table_fp32(emb_bin)
+    emb_table_fp32 = np.load(emb_fp32_npy) if emb_fp32_npy.is_file() else emb_table_quant
+    rope_cos_table, rope_sin_table = build_numpy_rotary_tables(seq_len, head_depth, rope_theta)
 
     tok_path = resolve_tokenizer_path(args.tokenizer_path, export_dir)
     dataset_dir = resolve_dataset_dir(args.dataset_dir, export_dir)
@@ -280,6 +307,9 @@ def main(argv: list[str] | None = None) -> int:
         tokenizer=tokenizer,
         enc_onnx_path=enc_onnx,
         dec_onnx_path=dec_onnx,
+        emb_table=emb_table_quant,
+        rope_cos_table=rope_cos_table,
+        rope_sin_table=rope_sin_table,
         seq_len=seq_len,
         mask_value=mask_value,
         num_decoder_layers=num_decoder_layers,
@@ -293,6 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     report: dict[str, Any] = {
         "onnx_dir": str(onnx_dir),
         "kv_cache": True,
+        "external_embedding": True,
         "seq_len": seq_len,
         "past_seq_len": seq_len - 1,
         "target": args.target,
@@ -308,6 +339,9 @@ def main(argv: list[str] | None = None) -> int:
         ort_dec,
         tf_pairs,
         tokenizer,
+        emb_table_fp32,
+        rope_cos_table,
+        rope_sin_table,
         seq_len,
         mask_value,
         num_decoder_layers,
@@ -319,14 +353,21 @@ def main(argv: list[str] | None = None) -> int:
         ort_dec,
         gen_pairs,
         tokenizer,
+        emb_table_fp32,
+        rope_cos_table,
+        rope_sin_table,
         seq_len,
         mask_value,
         num_decoder_layers,
         num_kv_heads,
         head_depth,
     )
+    emb_bytes = emb_bin.stat().st_size
+    fp32_size_kb = round(
+        (enc_onnx.stat().st_size + dec_onnx.stat().st_size + emb_table_fp32.nbytes) / 1024.0, 2
+    )
     report["variants"]["onnx_fp32"] = {
-        "size_kb": round((enc_onnx.stat().st_size + dec_onnx.stat().st_size) / 1024.0, 2),
+        "size_kb": fp32_size_kb,
         "tf_metrics": fp32_tf,
         "gen_metrics": fp32_gen,
     }
@@ -336,6 +377,9 @@ def main(argv: list[str] | None = None) -> int:
             ort_dec,
             s,
             tokenizer,
+            emb_table_fp32,
+            rope_cos_table,
+            rope_sin_table,
             seq_len,
             mask_value,
             num_decoder_layers,
@@ -348,7 +392,7 @@ def main(argv: list[str] | None = None) -> int:
     rows: list[dict[str, Any]] = [
         {
             "variant": "onnx_fp32",
-            "size_kb": report["variants"]["onnx_fp32"]["size_kb"],
+            "size_kb": fp32_size_kb,
             "loss": fp32_tf["loss"],
             "ppl": fp32_tf["perplexity"],
             "acc": fp32_tf["token_accuracy"],
@@ -369,7 +413,6 @@ def main(argv: list[str] | None = None) -> int:
                 device=args.device,
                 export_test_values=False,
                 dispatch_json=args.encoder_dispatch_json,
-                emb_int8_in_w8a16=not args.keep_emb_int16,
             )
             dec_graph, dec_meta = quantize_onnx_component(
                 dec_onnx,
@@ -380,7 +423,6 @@ def main(argv: list[str] | None = None) -> int:
                 device=args.device,
                 export_test_values=False,
                 dispatch_json=args.decoder_dispatch_json,
-                emb_int8_in_w8a16=not args.keep_emb_int16,
             )
             ppq_enc, ppq_dec = _make_ppq_runners(enc_graph, dec_graph, device=args.device)
             tf_res = evaluate_teacher_forced(
@@ -388,6 +430,9 @@ def main(argv: list[str] | None = None) -> int:
                 ppq_dec,
                 tf_pairs,
                 tokenizer,
+                emb_table_quant,
+                rope_cos_table,
+                rope_sin_table,
                 seq_len,
                 mask_value,
                 num_decoder_layers,
@@ -399,13 +444,16 @@ def main(argv: list[str] | None = None) -> int:
                 ppq_dec,
                 gen_pairs,
                 tokenizer,
+                emb_table_quant,
+                rope_cos_table,
+                rope_sin_table,
                 seq_len,
                 mask_value,
                 num_decoder_layers,
                 num_kv_heads,
                 head_depth,
             )
-            size_kb = round((enc_meta["size_bytes"] + dec_meta["size_bytes"]) / 1024.0, 2)
+            size_kb = round((enc_meta["size_bytes"] + dec_meta["size_bytes"] + emb_bytes) / 1024.0, 2)
             report["variants"][mode] = {
                 "size_kb": size_kb,
                 "tf_metrics": tf_res,
@@ -417,6 +465,9 @@ def main(argv: list[str] | None = None) -> int:
                     ppq_dec,
                     s,
                     tokenizer,
+                    emb_table_quant,
+                    rope_cos_table,
+                    rope_sin_table,
                     seq_len,
                     mask_value,
                     num_decoder_layers,
