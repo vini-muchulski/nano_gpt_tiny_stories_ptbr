@@ -30,46 +30,56 @@
     }
   },
   "kv_cache": true,
+  "external_embedding": true,
   "seq_len": 64,
   "past_seq_len": 63,
   "mask_value": -20.0,
   "opset": 23,
   "dynamo": true,
   "simplified": false,
+  "embedding_table": {
+    "file": "emb_table.bin",
+    "bits": 8,
+    "vocab_size": 8192,
+    "d_model": 128,
+    "exponent": -2,
+    "scale": 0.25,
+    "size_bytes": 1048592
+  },
   "kv_cache_parity_fp32": {
     "steps_checked": 3,
     "max_abs_diff": 7.62939453125e-06,
-    "mean_abs_diff": 7.014758125478693e-07,
+    "mean_abs_diff": 7.978266580721538e-07,
     "parity_ok": true
   },
   "encoder": {
     "file": "encoder.onnx",
-    "size_bytes": 9495119,
-    "total_ops": 330,
+    "size_bytes": 5322759,
+    "total_ops": 340,
     "op_counts": {
       "Add": 30,
       "Concat": 12,
-      "Gather": 1,
       "Gemm": 46,
       "MatMul": 12,
-      "Mul": 67,
+      "Mul": 66,
       "RMSNormalization": 27,
       "Reshape": 65,
       "Sigmoid": 6,
+      "Slice": 24,
       "Softmax": 6,
-      "Split": 12,
       "Sub": 12,
       "Transpose": 34
     },
     "unsupported_espdl_ops": [],
     "inputs": [
       {
-        "name": "source_ids",
+        "name": "encoder_embeds",
         "shape": [
           1,
-          64
+          64,
+          128
         ],
-        "type": "tensor(int64)"
+        "type": "tensor(float)"
       },
       {
         "name": "encoder_attn_bias",
@@ -158,39 +168,52 @@
   },
   "decoder": {
     "file": "decoder.onnx",
-    "size_bytes": 10460072,
-    "total_ops": 140,
+    "size_bytes": 6262479,
+    "total_ops": 137,
     "op_counts": {
       "Add": 14,
       "Concat": 8,
-      "Gather": 3,
       "Gemm": 19,
       "MatMul": 8,
-      "Mul": 25,
+      "Mul": 24,
       "RMSNormalization": 13,
-      "Reshape": 32,
+      "Reshape": 29,
       "Sigmoid": 2,
+      "Slice": 8,
       "Softmax": 4,
-      "Split": 4,
       "Sub": 4,
       "Transpose": 4
     },
     "unsupported_espdl_ops": [],
     "inputs": [
       {
-        "name": "token_id",
+        "name": "token_embed",
         "shape": [
           1,
-          1
+          1,
+          128
         ],
-        "type": "tensor(int64)"
+        "type": "tensor(float)"
       },
       {
-        "name": "step_idx",
+        "name": "rope_cos",
         "shape": [
-          1
+          1,
+          1,
+          1,
+          16
         ],
-        "type": "tensor(int64)"
+        "type": "tensor(float)"
+      },
+      {
+        "name": "rope_sin",
+        "shape": [
+          1,
+          1,
+          1,
+          16
+        ],
+        "type": "tensor(float)"
       },
       {
         "name": "self_attn_bias",
@@ -344,8 +367,8 @@
       }
     ],
     "parity_fp32": {
-      "max_abs_diff": 1.0013580322265625e-05,
-      "mean_abs_diff": 9.033350124809658e-07,
+      "max_abs_diff": 1.3768672943115234e-05,
+      "mean_abs_diff": 9.979861260944745e-07,
       "output_shapes": [
         [
           1,

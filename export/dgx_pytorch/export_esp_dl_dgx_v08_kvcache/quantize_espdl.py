@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import json
 import random
 import shutil
@@ -235,6 +236,37 @@ def _build_ppq_setting(
     return setting
 
 
+@contextmanager
+def _keep_rmsnorm_scale_fp32():
+    from esp_ppq.core import QuantizationStates
+    from esp_ppq.quantization.quantizer.EspdlQuantizer import BaseEspdlQuantizer
+
+    original = BaseEspdlQuantizer.create_espdl_quant_config
+
+    def patched(self, operation, num_of_bits, quant_min, quant_max, bias_bits):
+        cfg = original(self, operation, num_of_bits, quant_min, quant_max, bias_bits)
+        if operation.type == "RMSNormalization" and operation.num_of_input > 1:
+            cfg.input_quantization_config[1].state = QuantizationStates.FP32
+        return cfg
+
+    BaseEspdlQuantizer.create_espdl_quant_config = patched
+    try:
+        yield
+    finally:
+        BaseEspdlQuantizer.create_espdl_quant_config = original
+
+
+def _assert_rmsnorm_scales_fp32(graph: Any) -> None:
+    from esp_ppq.core import QuantizationStates
+    from esp_ppq.IR.quantize import QuantableOperation
+
+    for op in graph.operations.values():
+        if op.type == "RMSNormalization" and isinstance(op, QuantableOperation) and op.num_of_input > 1:
+            state = op.input_quant_config[1].state
+            if state != QuantizationStates.FP32:
+                raise RuntimeError(f"RMSNormalization {op.name} scale nao esta em FP32: {state}")
+
+
 def quantize_onnx_component(
     onnx_path: Path,
     espdl_path: Path,
@@ -276,7 +308,10 @@ def quantize_onnx_component(
         }
         if setting is not None:
             kwargs["setting"] = setting
-        graph = espdl_quantize_onnx(**kwargs)
+        with _keep_rmsnorm_scale_fp32():
+            graph = espdl_quantize_onnx(**kwargs)
+        if quant_type != "none":
+            _assert_rmsnorm_scales_fp32(graph)
 
     info_path = espdl_path.with_suffix(".info")
     meta = {

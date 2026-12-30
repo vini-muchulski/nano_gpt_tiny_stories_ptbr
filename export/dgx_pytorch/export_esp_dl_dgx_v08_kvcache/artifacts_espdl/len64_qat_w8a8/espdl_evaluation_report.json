@@ -1,6 +1,7 @@
 {
   "onnx_dir": "/home/vini_muchulski/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/artifacts_espdl/len64_qat_w8a8",
   "kv_cache": true,
+  "external_embedding": true,
   "seq_len": 64,
   "past_seq_len": 63,
   "target": "esp32s3",
@@ -8,7 +9,7 @@
   "eval_gen_samples": 20,
   "variants": {
     "onnx_fp32": {
-      "size_kb": 19487.49,
+      "size_kb": 15409.71,
       "tf_metrics": {
         "loss": 0.5791,
         "perplexity": 1.7845,
@@ -22,31 +23,31 @@
       }
     },
     "w8a8": {
-      "size_kb": 4985.28,
+      "size_kb": 3985.69,
       "tf_metrics": {
-        "loss": 0.6133,
-        "perplexity": 1.8465,
-        "token_accuracy": 0.8726,
+        "loss": 0.6338,
+        "perplexity": 1.8848,
+        "token_accuracy": 0.8683,
         "tokens_evaluated": 2520
       },
       "gen_metrics": {
         "num_samples": 20,
-        "bleu": 76.44,
-        "chrf": 84.47
+        "bleu": 74.83,
+        "chrf": 83.63
       }
     },
     "w8a16": {
-      "size_kb": 5051.48,
+      "size_kb": 4044.84,
       "tf_metrics": {
-        "loss": 0.5754,
-        "perplexity": 1.7778,
-        "token_accuracy": 0.8829,
+        "loss": 0.5832,
+        "perplexity": 1.7918,
+        "token_accuracy": 0.8841,
         "tokens_evaluated": 2520
       },
       "gen_metrics": {
         "num_samples": 20,
-        "bleu": 75.65,
-        "chrf": 83.29
+        "bleu": 75.86,
+        "chrf": 83.38
       }
     }
   },
@@ -58,10 +59,10 @@
       "It started to rain, so they ran back inside the house.": "Começou a chover, então eles correram de volta para dentro de casa."
     },
     "w8a8": {
-      "Once upon a time there was a little cat who loved to play in the park.": "Há muito tempo, existia um pequeno gato que adorava brincar no parque.",
+      "Once upon a time there was a little cat who loved to play in the park.": "Há muito tempo, existia um gatinho que adorava brincar no parque.",
       "The boy opened the door and saw a big red ball waiting for him.": "O menino abriu a porta e viu uma grande bola vermelha esperando por ele.",
       "Lily smiled and thanked her mom for the yummy cake.": "Lívia sorriu e agradeceu à sua mãe pelo delicioso bolo.",
-      "It started to rain, so they ran back inside the house.": "Começou a chover, então eles correram de volta para dentro de casa."
+      "It started to rain, so they ran back inside the house.": "Começou a chover, então correram de volta para dentro de casa."
     },
     "w8a16": {
       "Once upon a time there was a little cat who loved to play in the park.": "Era uma vez um pequeno gato que adorava brincar no parque.",

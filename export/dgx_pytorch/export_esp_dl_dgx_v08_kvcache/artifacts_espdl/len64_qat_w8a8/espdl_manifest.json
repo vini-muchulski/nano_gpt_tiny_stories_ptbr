@@ -1,10 +1,20 @@
 {
   "onnx_dir": "/home/vini_muchulski/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/artifacts_espdl/len64_qat_w8a8",
   "kv_cache": true,
+  "external_embedding": true,
   "seq_len": 64,
   "past_seq_len": 63,
   "mask_value": -20.0,
   "target": "esp32s3",
+  "embedding_table": {
+    "file": "emb_table.bin",
+    "bits": 8,
+    "vocab_size": 8192,
+    "d_model": 128,
+    "exponent": -2,
+    "scale": 0.25,
+    "size_bytes": 1048592
+  },
   "calibration": {
     "source": "train_parquet_deduplicated",
     "encoder_steps": 128,
@@ -48,20 +58,22 @@
       "export_test_values": true,
       "encoder": {
         "file": "enc_esp32s3_w8a8.espdl",
-        "size_bytes": 2497312,
-        "size_kb": 2438.78,
+        "size_bytes": 1477184,
+        "size_kb": 1442.56,
         "info_file": "enc_esp32s3_w8a8.info",
         "calib_steps": 128
       },
       "decoder": {
         "file": "dec_esp32s3_w8a8.espdl",
-        "size_bytes": 2668880,
-        "size_kb": 2606.33,
+        "size_bytes": 1624704,
+        "size_kb": 1586.62,
         "info_file": "dec_esp32s3_w8a8.info",
         "calib_steps": 256
       },
-      "total_size_kb": 5045.11,
-      "total_size_mb": 4.93
+      "espdl_size_kb": 3029.19,
+      "espdl_size_mb": 2.96,
+      "total_with_emb_kb": 4053.2,
+      "total_with_emb_mb": 3.96
     },
     "w8a16": {
       "target": "esp32s3",
@@ -69,20 +81,22 @@
       "export_test_values": true,
       "encoder": {
         "file": "enc_esp32s3_w8a16.espdl",
-        "size_bytes": 2572672,
-        "size_kb": 2512.38,
+        "size_bytes": 1557952,
+        "size_kb": 1521.44,
         "info_file": "enc_esp32s3_w8a16.info",
         "calib_steps": 128
       },
       "decoder": {
         "file": "dec_esp32s3_w8a16.espdl",
-        "size_bytes": 2718672,
-        "size_kb": 2654.95,
+        "size_bytes": 1670224,
+        "size_kb": 1631.08,
         "info_file": "dec_esp32s3_w8a16.info",
         "calib_steps": 256
       },
-      "total_size_kb": 5167.33,
-      "total_size_mb": 5.05
+      "espdl_size_kb": 3152.52,
+      "espdl_size_mb": 3.08,
+      "total_with_emb_kb": 4176.53,
+      "total_with_emb_mb": 4.08
     }
   }
 }

@@ -1,6 +1,7 @@
 {
   "onnx_dir": "/home/vini_muchulski/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/artifacts_espdl/len64_base",
   "kv_cache": true,
+  "external_embedding": true,
   "seq_len": 64,
   "past_seq_len": 63,
   "target": "esp32s3",
@@ -8,7 +9,7 @@
   "eval_gen_samples": 20,
   "variants": {
     "onnx_fp32": {
-      "size_kb": 19487.49,
+      "size_kb": 15409.71,
       "tf_metrics": {
         "loss": 0.6032,
         "perplexity": 1.8279,
@@ -22,31 +23,31 @@
       }
     },
     "w8a8": {
-      "size_kb": 4987.94,
+      "size_kb": 3984.59,
       "tf_metrics": {
-        "loss": 0.6572,
-        "perplexity": 1.9294,
-        "token_accuracy": 0.8762,
+        "loss": 0.6568,
+        "perplexity": 1.9286,
+        "token_accuracy": 0.877,
         "tokens_evaluated": 2520
       },
       "gen_metrics": {
         "num_samples": 20,
-        "bleu": 75.45,
-        "chrf": 83.25
+        "bleu": 75.89,
+        "chrf": 83.84
       }
     },
     "w8a16": {
-      "size_kb": 5046.89,
+      "size_kb": 4040.0,
       "tf_metrics": {
-        "loss": 0.6042,
-        "perplexity": 1.8297,
-        "token_accuracy": 0.8813,
+        "loss": 0.6089,
+        "perplexity": 1.8383,
+        "token_accuracy": 0.8829,
         "tokens_evaluated": 2520
       },
       "gen_metrics": {
         "num_samples": 20,
-        "bleu": 75.86,
-        "chrf": 83.69
+        "bleu": 75.67,
+        "chrf": 83.44
       }
     }
   },
