@@ -73,3 +73,23 @@ python3 -u export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/evaluate_espdl.py \
   --modes w8a8 w8a16
 } 2>&1 | tee -a export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/assets/results.txt
 ```
+
+## Resultados Medidos (`L=64`, KV-Cache, `opset 23`, calibração real 128 amostras)
+
+- **Equivalência KV-cache vs full-sequence:** `parity_ok: true` (`max_abs_diff = 7.03e-6` base; `7.63e-6` QAT).
+- **Paridade PyTorch vs ONNX Runtime:** `parity_ok: true` (`max_abs_diff <= 3.89e-5`), `0` ops fora da matriz ESP-DL (`encoder`: `330` ops / `27` `RMSNormalization`; `decoder`: `140` ops / `19` `Gemm` / `4` `Transpose`).
+- Avaliação sobre 40 pares de teste (teacher-forced, `2.520` tokens) e 20 pares de teste (geração greedy `BLEU`/`chrF`), com `node_embedding` em `INT8` dentro de `w8a16`.
+
+| Checkpoint / Variante | Encoder (`.espdl`) | Decoder (`.espdl`) | Total | Loss | PPL | Acc | BLEU | chrF |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`v08` base** `onnx_fp32` | 9,06 MB | 9,98 MB | 19,03 MB | 0.6032 | 1.8279 | 88.65% | 76.78 | 84.02 |
+| **`v08` base** `w8a8` | 2,38 MB | 2,55 MB | 4,93 MB | 0.6572 | 1.9294 | 87.62% | 75.45 | 83.25 |
+| **`v08` base** `w8a16` | 2,45 MB | 2,59 MB | 5,04 MB | 0.6042 | 1.8297 | 88.13% | 75.86 | 83.69 |
+| **`v08` QAT `w8a8`** `onnx_fp32` | 9,06 MB | 9,98 MB | 19,03 MB | 0.5791 | 1.7845 | 88.37% | 74.78 | 82.75 |
+| **`v08` QAT `w8a8` (`w8a8`)** | **2,38 MB** | **2,55 MB** | **4,93 MB** | **0.6133** | **1.8465** | **87.26%** | **76.44** | **84.47** |
+| **`v08` QAT `w8a8` (`w8a16`)** | **2,45 MB** | **2,59 MB** | **5,05 MB** | **0.5754** | **1.7778** | **88.29%** | 75.65 | 83.29 |
+
+### Conclusões de Deploy (ESP32-S3)
+- **Principal (`Full INT8` + KV-cache):** `len64_qat_w8a8 / w8a8` (`4,93 MB`, `Loss 0.6133`, `Acc 87.26%`, `BLEU 76.44`, `chrF 84.47`, `4/4` amostras limpas).
+- **Alternativa (`W8A16` + KV-cache):** `len64_qat_w8a8 / w8a16` (`5,05 MB`, `Loss 0.5754`, `Acc 88.29%`) — menor Loss e maior Acc entre todas as versões quantizadas.
+- Usar `--no-test-values` na geração final para remover vetores de teste dos `.espdl`.

@@ -79,13 +79,16 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
    - Exportação **ESP-DL (`L=64`, `opset 23` com `RMSNormalization` nativo + embedding `INT8` em `w8a16`)** validada:
      - **`v07` base `w8a16` (`4,43 MB`):** `Loss 0.6686`, **`Acc 87.62%`**, **`BLEU 77.24`**, **`chrF 84.30`** (melhor qualidade embarcada).
      - **`v07` QAT `w8a8` (`4,34 MB`):** `Loss 0.7032`, **`Acc 86.43%`**, **`BLEU 74.75`**, **`chrF 82.73`** (`+6,44` BLEU sobre PTQ puro `68.31`, superando `v06 onnx_fp32`).
-15. **`pytorch_exp/dgx/dgx_v08_pth_tinystories_jin_hf/` — CONCLUÍDO (Campeão Absoluto 🏆)**
+15. **`pytorch_exp/dgx/dgx_v08_pth_tinystories_jin_hf/` & `export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/` — CONCLUÍDO (Campeão Absoluto 🏆)**
    - `6E/2D`, `d=128`, **GQA 2:1 (`H=4, kv_heads=2`)**, `SwiGLU=384`, `RMSNorm`, `RoPE`, `QK-Norm`, contrato nativo de KV-cache (`encode_kv` + `decode_step`), **`2.722.944` params**.
    - **Base (`100k` steps, `56,2 min`):** `Val 0.3343`, **`Test Loss 0.3154`**, **`PPL 1.3708`**, **`Test Acc 92.46%`**, **`BLEU 69.28 / chrF 79.38`** (`200` amostras via KV-cache).
    - **QAT PoT `w8a8` (`+8k` steps, `16,6 min`):** `Val 0.2960`, **`Test Loss 0.2774`**, **`PPL 1.3197`**, **`Test Acc 92.34%`**, **`BLEU 68.77 / chrF 79.02`** (supera `v07` base FP32).
+   - **Exportação ESP-DL com KV-cache explícito (`L=64`, `opset 23`, 1 token/passo no decoder, `140` ops, GQA via reshape 4D sem `Expand`, `0` ops fora da matriz, paridade KV-cache `<= 7.6e-6`)** validada:
+     - **`v08` QAT `w8a8` (`4,93 MB`):** `Loss 0.6133`, `Acc 87.26%`, **`BLEU 76.44`**, **`chrF 84.47`** (`4/4` amostras limpas; principal candidato embarcado Full INT8 + KV-cache).
+     - **`v08` QAT `w8a16` (`5,05 MB`):** **`Loss 0.5754`**, **`Acc 88.29%`**, `BLEU 75.65`, `chrF 83.29` (menor Loss e maior Acc entre todas as versões quantizadas).
+     - **`v08` base `w8a8` (`4,93 MB`):** `Loss 0.6572`, `Acc 87.62%`, `BLEU 75.45`, `chrF 83.25` (PTQ puro já supera `v07 QAT w8a8`).
 16. **Próximos passos:**
-   - **Exportação ESP-DL com KV-cache explícito (`v08` / `v07`):** exportar decoder 1-token com buffers de KV-cache na fronteira do grafo `.espdl` (`32 KiB` INT8 em `L=64` na `v08`).
-   - **Firmware ESP32-S3 com ESP-DL (`3.3.18`):** rodar `v07 QAT w8a8` (`4,34 MB`) e `v07 base w8a16` (`4,43 MB`) em hardware para medir `tok/s` real vs. TFLM `v6-len64` (`1,57 tok/s`).
+   - **Firmware ESP32-S3 com ESP-DL (`3.3.18`) + KV-cache:** rodar **`v08 QAT w8a8`** (`4,93 MB`) e **`v08 QAT w8a16`** (`5,05 MB`) na placa para medir `tok/s`, PSRAM e paridade real vs. TFLM `v6-len64` (`1,57 tok/s`).
    - **Otimização TFLM W8A32 (`fully_connected.cc`):** opcionalmente paralelizar `EvalHybridFloatInt8` em 2 cores (`esp_nn_dual_core_run`) + quantização dinâmica assimétrica.
 
 ---
