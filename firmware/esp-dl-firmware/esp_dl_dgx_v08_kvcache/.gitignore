@@ -7,3 +7,5 @@ sdkconfig*
 !sdkconfig.defaults
 managed_components/
 *.tflite
+build
+.vscode
