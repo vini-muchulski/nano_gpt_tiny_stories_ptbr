@@ -1,0 +1,9 @@
+esp-ppq==1.3.18
+onnx==1.19.1
+onnxruntime
+onnxsim
+onnxscript
+numpy
+pyarrow
+tokenizers<1.0.0
+sacrebleu

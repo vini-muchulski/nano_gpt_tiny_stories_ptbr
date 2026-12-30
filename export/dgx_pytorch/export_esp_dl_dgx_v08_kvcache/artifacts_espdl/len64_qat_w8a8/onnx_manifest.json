@@ -1,0 +1,382 @@
+{
+  "source": {
+    "mode": "checkpoint",
+    "weights_path": "/home/vini_muchulski/Documents/GitHub_repos/nano_gpt_tiny_stories_ptbr/export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/assets/best_model_qat_w8a8.pt",
+    "step": 8000,
+    "best_validation_loss": 0.2960351105153503,
+    "qat_config": {
+      "weight_bits": 8,
+      "activation_bits": 8,
+      "ema_decay": 0.99,
+      "quantize_embedding": true,
+      "calibration_batches": 32
+    },
+    "model_config": {
+      "vocab_size": 8192,
+      "d_model": 128,
+      "num_encoder_layers": 6,
+      "num_decoder_layers": 2,
+      "ffn_units": 384,
+      "num_heads": 4,
+      "num_kv_heads": 2,
+      "dropout_rate": 0.0,
+      "norm_eps": 1e-06,
+      "rope_theta": 10000.0,
+      "use_qk_norm": true,
+      "padding_id": 0,
+      "tie_weights": true,
+      "max_source_length": 512,
+      "max_target_length": 512
+    }
+  },
+  "kv_cache": true,
+  "seq_len": 64,
+  "past_seq_len": 63,
+  "mask_value": -20.0,
+  "opset": 23,
+  "dynamo": true,
+  "simplified": false,
+  "kv_cache_parity_fp32": {
+    "steps_checked": 3,
+    "max_abs_diff": 7.62939453125e-06,
+    "mean_abs_diff": 7.014758125478693e-07,
+    "parity_ok": true
+  },
+  "encoder": {
+    "file": "encoder.onnx",
+    "size_bytes": 9495119,
+    "total_ops": 330,
+    "op_counts": {
+      "Add": 30,
+      "Concat": 12,
+      "Gather": 1,
+      "Gemm": 46,
+      "MatMul": 12,
+      "Mul": 67,
+      "RMSNormalization": 27,
+      "Reshape": 65,
+      "Sigmoid": 6,
+      "Softmax": 6,
+      "Split": 12,
+      "Sub": 12,
+      "Transpose": 34
+    },
+    "unsupported_espdl_ops": [],
+    "inputs": [
+      {
+        "name": "source_ids",
+        "shape": [
+          1,
+          64
+        ],
+        "type": "tensor(int64)"
+      },
+      {
+        "name": "encoder_attn_bias",
+        "shape": [
+          1,
+          1,
+          1,
+          64
+        ],
+        "type": "tensor(float)"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "cross_k_0",
+        "shape": [
+          1,
+          2,
+          64,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "cross_v_0",
+        "shape": [
+          1,
+          2,
+          64,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "cross_k_1",
+        "shape": [
+          1,
+          2,
+          64,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "cross_v_1",
+        "shape": [
+          1,
+          2,
+          64,
+          32
+        ],
+        "type": "tensor(float)"
+      }
+    ],
+    "parity_fp32": {
+      "max_abs_diff": 3.886222839355469e-05,
+      "mean_abs_diff": 2.5433068344682397e-06,
+      "output_shapes": [
+        [
+          1,
+          2,
+          64,
+          32
+        ],
+        [
+          1,
+          2,
+          64,
+          32
+        ],
+        [
+          1,
+          2,
+          64,
+          32
+        ],
+        [
+          1,
+          2,
+          64,
+          32
+        ]
+      ],
+      "parity_ok": true
+    }
+  },
+  "decoder": {
+    "file": "decoder.onnx",
+    "size_bytes": 10460072,
+    "total_ops": 140,
+    "op_counts": {
+      "Add": 14,
+      "Concat": 8,
+      "Gather": 3,
+      "Gemm": 19,
+      "MatMul": 8,
+      "Mul": 25,
+      "RMSNormalization": 13,
+      "Reshape": 32,
+      "Sigmoid": 2,
+      "Softmax": 4,
+      "Split": 4,
+      "Sub": 4,
+      "Transpose": 4
+    },
+    "unsupported_espdl_ops": [],
+    "inputs": [
+      {
+        "name": "token_id",
+        "shape": [
+          1,
+          1
+        ],
+        "type": "tensor(int64)"
+      },
+      {
+        "name": "step_idx",
+        "shape": [
+          1
+        ],
+        "type": "tensor(int64)"
+      },
+      {
+        "name": "self_attn_bias",
+        "shape": [
+          1,
+          1,
+          1,
+          64
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "cross_attn_bias",
+        "shape": [
+          1,
+          1,
+          1,
+          64
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "past_self_k_0",
+        "shape": [
+          1,
+          2,
+          63,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "past_self_v_0",
+        "shape": [
+          1,
+          2,
+          63,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "cross_k_0",
+        "shape": [
+          1,
+          2,
+          64,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "cross_v_0",
+        "shape": [
+          1,
+          2,
+          64,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "past_self_k_1",
+        "shape": [
+          1,
+          2,
+          63,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "past_self_v_1",
+        "shape": [
+          1,
+          2,
+          63,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "cross_k_1",
+        "shape": [
+          1,
+          2,
+          64,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "cross_v_1",
+        "shape": [
+          1,
+          2,
+          64,
+          32
+        ],
+        "type": "tensor(float)"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "logits",
+        "shape": [
+          1,
+          8192
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "new_self_k_0",
+        "shape": [
+          1,
+          2,
+          1,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "new_self_v_0",
+        "shape": [
+          1,
+          2,
+          1,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "new_self_k_1",
+        "shape": [
+          1,
+          2,
+          1,
+          32
+        ],
+        "type": "tensor(float)"
+      },
+      {
+        "name": "new_self_v_1",
+        "shape": [
+          1,
+          2,
+          1,
+          32
+        ],
+        "type": "tensor(float)"
+      }
+    ],
+    "parity_fp32": {
+      "max_abs_diff": 1.0013580322265625e-05,
+      "mean_abs_diff": 9.033350124809658e-07,
+      "output_shapes": [
+        [
+          1,
+          8192
+        ],
+        [
+          1,
+          2,
+          1,
+          32
+        ],
+        [
+          1,
+          2,
+          1,
+          32
+        ],
+        [
+          1,
+          2,
+          1,
+          32
+        ],
+        [
+          1,
+          2,
+          1,
+          32
+        ]
+      ],
+      "parity_ok": true
+    }
+  }
+}
