@@ -1,6 +1,6 @@
 # DGX v08 GQA + KV-Cache (PyTorch) — Transformer TinyStories EN→PT-BR
 
-> **Status:** Implementado — pronto para `tests/test_sanity.py` e treino na H100.
+> **Status:** CONCLUÍDO — Treinado na H100 (`base` `100k` steps + `QAT w8a8` `+8k` steps), novo melhor modelo do repositório (`Test Acc 92.46%` / `BLEU 69.28` base; `Test Acc 92.34%` / `BLEU 68.77` `FakeQuant w8a8`).
 
 ## Objetivo
 
@@ -60,3 +60,14 @@ python3 -u pytorch_exp/dgx/dgx_v08_pth_tinystories_jin_hf/train.py --gpu 1
 
 ### 4. Fine-tuning QAT `w8a8` opcional (pós-treino)
 Abra [`qat/qat_notebook.ipynb`](qat/qat_notebook.ipynb) após desligar o kernel do treino base (saídas 100% isoladas em `qat/`).
+
+---
+
+## 4. Resultados Medidos (H100 80GB, Teste Completo — `21.990` pares)
+
+- **Custo (`FlopCounterMode`, `batch=1`):** `L=512`: `4.123 GFLOPs` (`2.061 GMACs`); `L=64`: `0.369 GFLOPs` (`0.185 GMACs`).
+- **Base (`100k` steps, `56,2 min`, `~30 step/s`):** `best_step=100.000`, `Val Loss 0.3343`, **`Test Loss 0.3154`**, **`Test PPL 1.3708`**, **`Test Acc 92.46%`**, **`BLEU 69.28 / chrF 79.38`** (`200` amostras via `encode_kv` + `decode_step`).
+- **QAT `w8a8` (`+8k` steps, `16,6 min`, `~8,0 step/s`, `111` observadores PoT, `label_smoothing=0.0`, `dropout=0.0`):**
+  - Pré-QAT (`step 0`): `val_loss=0.3612`, `val_acc=91.54%` (`-0.46 pp` vs base FP32).
+  - Pós-QAT FP32: `Test Loss 0.2696`, `Test PPL 1.3095`, `Test Acc 92.52%`.
+  - **Pós-QAT `FakeQuant w8a8`:** `Val Loss 0.2960`, **`Test Loss 0.2774`**, **`Test PPL 1.3197`**, **`Test Acc 92.34%`**, **`BLEU 68.77 / chrF 79.02`** (`99,3%` do BLEU FP32; supera o `v7` base FP32).

@@ -16,7 +16,7 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
   - **Atenção:** o agente **não tem acesso direto** ao servidor DGX. Fluxo: editar localmente → usuário dá push no GitHub Desktop e `git fetch origin && git reset --hard origin/main` (ou `git pull`) no DGX → após treino, usuário baixa `.zip` do DGX e atualiza `tensorflow_exp/dgx/`.
 - `export/`: pipelines **100% autocontidas** de exportação e quantização para embarque (ESP32-S3). Não deve buscar código/pesos/tokenizers fora da própria pasta de exportação (apenas o dataset compartilhado em `dataset/raw/`). Separar sempre em `export_tflite.ipynb` (conversão + manifesto) e `evaluate_tflite.ipynb` (auditoria, benchmarks e traduções).
 - `firmware/`: aplicações ESP32-S3 N16R8 (ESP-IDF 5.5 via PlatformIO), submódulos compartilhados em `firmware/components/` (`tflite-lib` `v1.4.4`, `esp-nn`, `esp_littlefs` `v1.23.4` + patches versionados aplicados via `apply_patches.sh`) e documentação em `firmware/docs/`.
-- `pytorch_exp/`: reservado para futuros experimentos em PyTorch (nanoGPT / modelos modernos). **Não criar arquivos ali sem solicitação explícita.**
+- `pytorch_exp/`: experimentos em PyTorch (`dgx_v06`, `dgx_v07`, `dgx_v08` + resumo em [`pytorch_exp/ARCHITECHTURES.md`](pytorch_exp/ARCHITECHTURES.md)), reutilizando `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json` e o cache `memmap` em `dataset/processed/`.
 - `archive/`: tentativas e notebooks antigos preservados apenas como referência histórica; nunca importar em experimentos ativos.
 
 ---
@@ -70,11 +70,23 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
    - **`firmware/esp32-s3-code-v2-dynamic_int8/` (`dgx_02` W8A32):** `1,09 MB` modelos, arenas `204,6 / 340,5 KB`, `5,79 MB` PSRAM livre, `enc ~181 ms`, `dec ~335 ms/tok` (`3,0 tok/s`, `+3%` vs. W8A8) usando `hybrid-fc-f32-i8-esp-nn.patch` (`esp_nn_dot_s8_unaligned_esp32s3`); `source_ids` 4/4, `target_ids` 1/4 (quantização dinâmica simétrica vs. assimétrica do LiteRT).
    - **`firmware/esp32-s3-code-v6-len64_dynamic_int8/` (`dgx_06` `L=64` W8A32 — Campeão Embarcado 🏆):** `3,95 MB` modelos + `542 KB` `tokenizer.json` único (`BpeTokenizer` ByteLevel 8k lossless em C++), arenas `272,1 / 538,0 KB`, `2,55 MB` PSRAM livre (zero leak), `enc ~370 ms`, `dec ~635 ms/tok` (`1,57 tok/s`), **`source_ids 4/4 True` e `target_ids 4/4 True`** contra LiteRT `BUILTIN_REF` (parágrafo de 3 frases `39→38` tokens em `25,1 s` mantendo concordância de gênero).
    - **`firmware/esp32-s3-code-v6-len128_dynamic_int8/` (`dgx_06` `L=128` W8A32):** `4,06 MB` modelos + `542 KB` `tokenizer.json`, arenas `784,4 / 1274,2 KB`, `1,14 MB` PSRAM livre (zero leak), `enc ~970 ms`, `dec ~1705 ms/tok` (`0,59 tok/s`), **`source_ids 4/4 True` e `target_ids 4/4 True`** contra LiteRT `BUILTIN_REF`.
-13. **Próximos passos:**
-   - **Otimização de velocidade W8A32 (`fully_connected.cc`):** paralelizar `EvalHybridFloatInt8` em 2 cores (`esp_nn_dual_core_run`) + loop *weight-stationary* + quantização dinâmica assimétrica (`filter_row_sums` em `Prepare`) para acelerar `v6` (`635 ms/tok`) e alinhar `v2-dynamic_int8` ao LiteRT.
-   - **Opcional (se precisar de Full INT8 rápido no `dgx_06`):** aplicar **SmoothQuant** ou quantização mista seletiva (`LayerNorm`/`Softmax` em FP32).
-   - **Escala futura (PC/DGX, não embarcado):** `d_model=256, L=4, H=8, FFN=1024` + Weight Tying (`9,48M` params) + `AdamW` / Cosine Decay + `sacrebleu` (BLEU/chrF).
-   - **`pytorch_exp/`:** iniciar experimentos de nanoGPT/PyTorch reutilizando `tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json` quando o usuário solicitar.
+13. **`pytorch_exp/dgx/dgx_v06_pth_tinystories/` & `export/dgx_pytorch/export_esp_dl_dgx_v06_pth_tinystories/` — CONCLUÍDO**
+   - Paridade 1:1 com TF `dgx_06` (`1.719.296` params, `2E/2D`, `200k` steps em `79,8 min` — `-38%` vs TF): `Val 0.4180`, `Test Loss 0.3927`, `PPL 1.4810`, `Test Acc 89.77%`.
+   - Exportação **ESP-DL (`L=64`, `esp-ppq 1.3.18`)** validada: `onnx_fp32` (`BLEU 72.78`), **`w8a8` (`3,84 MB`, `BLEU 72.76`, `Acc 85.63%`)**, **`w8a16` (`5,93 MB`, `BLEU 72.77`, `Acc 85.60%`)**.
+14. **`pytorch_exp/dgx/dgx_v07_pth_tinystories_modern/` & `export/dgx_pytorch/export_esp_dl_dgx_v07_pth_tinystories_full/` — CONCLUÍDO**
+   - Arquitetura moderna `4E/2D`, `d=128`, `H=4`, `SwiGLU=256`, Pre-Norm `RMSNorm`, `RoPE`, `QK-Norm`, sem bias, 3-way tying (`2.165.248` params), `AdamW(fused)` + Cosine (`100k` steps, `42,9 min`): `Val 0.3542`, **`Test Loss 0.3344`**, **`PPL 1.3971`**, **`Test Acc 92.03%`**, `BLEU 68.59 / chrF 79.01` (`200` amostras).
+   - **QAT PoT `w8a8`** (`+8k` steps, `13,3 min`): `Test Loss 0.2945`, `PPL 1.3425`, `Test Acc 91.95%`, `BLEU 67.86 / chrF 78.49`.
+   - Exportação **ESP-DL (`L=64`, `opset 23` com `RMSNormalization` nativo + embedding `INT8` em `w8a16`)** validada:
+     - **`v07` base `w8a16` (`4,43 MB`):** `Loss 0.6686`, **`Acc 87.62%`**, **`BLEU 77.24`**, **`chrF 84.30`** (melhor qualidade embarcada).
+     - **`v07` QAT `w8a8` (`4,34 MB`):** `Loss 0.7032`, **`Acc 86.43%`**, **`BLEU 74.75`**, **`chrF 82.73`** (`+6,44` BLEU sobre PTQ puro `68.31`, superando `v06 onnx_fp32`).
+15. **`pytorch_exp/dgx/dgx_v08_pth_tinystories_jin_hf/` — CONCLUÍDO (Campeão Absoluto 🏆)**
+   - `6E/2D`, `d=128`, **GQA 2:1 (`H=4, kv_heads=2`)**, `SwiGLU=384`, `RMSNorm`, `RoPE`, `QK-Norm`, contrato nativo de KV-cache (`encode_kv` + `decode_step`), **`2.722.944` params**.
+   - **Base (`100k` steps, `56,2 min`):** `Val 0.3343`, **`Test Loss 0.3154`**, **`PPL 1.3708`**, **`Test Acc 92.46%`**, **`BLEU 69.28 / chrF 79.38`** (`200` amostras via KV-cache).
+   - **QAT PoT `w8a8` (`+8k` steps, `16,6 min`):** `Val 0.2960`, **`Test Loss 0.2774`**, **`PPL 1.3197`**, **`Test Acc 92.34%`**, **`BLEU 68.77 / chrF 79.02`** (supera `v07` base FP32).
+16. **Próximos passos:**
+   - **Exportação ESP-DL com KV-cache explícito (`v08` / `v07`):** exportar decoder 1-token com buffers de KV-cache na fronteira do grafo `.espdl` (`32 KiB` INT8 em `L=64` na `v08`).
+   - **Firmware ESP32-S3 com ESP-DL (`3.3.18`):** rodar `v07 QAT w8a8` (`4,34 MB`) e `v07 base w8a16` (`4,43 MB`) em hardware para medir `tok/s` real vs. TFLM `v6-len64` (`1,57 tok/s`).
+   - **Otimização TFLM W8A32 (`fully_connected.cc`):** opcionalmente paralelizar `EvalHybridFloatInt8` em 2 cores (`esp_nn_dual_core_run`) + quantização dinâmica assimétrica.
 
 ---
 
