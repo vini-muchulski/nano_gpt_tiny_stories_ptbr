@@ -1,6 +1,6 @@
 # DGX v09-M Teacher (PyTorch) — Transformer 25,3M TinyStories EN→PT-BR
 
-> **Status:** PRONTO PARA TREINO — Modelo professor (`25.278.720` params, ponto Chinchilla para `TinyStories-pt-BR`) projetado para máxima qualidade em EN→PT-BR e futura destilação (Sequence-Level KD e Online Logit KD) em modelos embarcados ESP32-S3.
+> **Status:** CONCLUÍDO — Treinado na H100 (`100k` steps, `4h 15min`), novo teto absoluto do repositório (**`Test Loss 0.1284`**, **`Test PPL 1.1370`**, **`Test Acc 95.70%`**, **`BLEU 74.40 / chrF 82.38`** em `200` histórias), zero overfitting e pronto como professor para destilação.
 
 ## Objetivo
 
@@ -57,3 +57,17 @@ Abra [`training_notebook.ipynb`](training_notebook.ipynb), ajuste `CUDA_VISIBLE_
 ```bash
 python3 -u pytorch_exp/dgx/dgx_v09_pth_tinystories_m_teacher/train.py --gpu 0
 ```
+
+---
+
+## 4. Resultados Medidos (H100 80GB, Teste Completo — `21.990` pares)
+
+- **Treinamento (`100k` steps, `6,08` épocas equiv., `4h 15m`, `~6,6 step/s` em H100 compartilhada):**
+  - `20/20` validações com `best=SIM` até `best_step = 100.000` (já superou o `v08` final no `step 10.000`: `val_loss=0.2453`, `val_acc=92.80%`).
+  - Zero overfitting: `train_loss=0.1245` (`95.74%`) vs `val_loss=0.1381` (`95.41%`) vs **`test_loss=0.1284` (`95.70%`)**.
+- **Métricas finais (`results.json`):**
+  - **`Val Loss`:** `0.1381`
+  - **`Test Loss`:** **`0.1284`** (`-59,3%` vs `v08` `0.3154`)
+  - **`Test PPL`:** **`1.1370`** (vs `v08` `1.3708`)
+  - **`Test Acc`:** **`95.70%`** (`+3,24 pp` / `-43%` taxa de erro vs `v08` `92.46%`)
+  - **`BLEU / chrF` (`200` histórias, greedy via KV-cache):** **`74.40 / 82.38`** (`+5,12` BLEU / `+3,00` chrF vs `v08` `69.28 / 79.38`).

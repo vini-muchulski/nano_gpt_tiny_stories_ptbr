@@ -76,22 +76,23 @@ python3 -u export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/evaluate_espdl.py \
 } 2>&1 | tee -a export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/assets/results.txt
 ```
 
-## Resultados Medidos (`L=64`, KV-Cache, `opset 23`, calibração real 128 amostras)
+## Resultados Medidos (`L=64`, KV-Cache sem `Gather`/`Split`, `RMSNorm scale FP32`, `opset 23`, calibração real 128 amostras)
 
-- **Equivalência KV-cache vs full-sequence:** `parity_ok: true` (`max_abs_diff = 7.03e-6` base; `7.63e-6` QAT).
-- **Paridade PyTorch vs ONNX Runtime:** `parity_ok: true` (`max_abs_diff <= 3.89e-5`), `0` ops fora da matriz ESP-DL (`encoder`: `330` ops / `27` `RMSNormalization`; `decoder`: `140` ops / `19` `Gemm` / `4` `Transpose`).
-- Avaliação sobre 40 pares de teste (teacher-forced, `2.520` tokens) e 20 pares de teste (geração greedy `BLEU`/`chrF`), com `node_embedding` em `INT8` dentro de `w8a16`.
+- **Equivalência KV-cache vs full-sequence:** `parity_ok: true` (`max_abs_diff = 7.63e-6`).
+- **Paridade PyTorch vs ONNX Runtime:** `parity_ok: true` (`max_abs_diff <= 3.89e-5`), `0` ops fora da matriz ESP-DL (`encoder`: `340` ops / `27` `RMSNormalization` / `24` `Slice`; `decoder`: `137` ops / `19` `Gemm` / `8` `Slice` / `4` `Transpose`).
+- **`RMSNormalization` `scale` em `FP32`:** exigido pelo kernel `rmsnorm_*_f32w` do `espressif/esp-dl ==3.3.18` (`+9,6 KB` totais; validado com `Decoder self-test: OK` bit-exact na placa).
+- Avaliação sobre 40 pares de teste (teacher-forced, `2.520` tokens) e 20 pares de teste (geração greedy `BLEU`/`chrF`), incluindo `emb_table.bin` (`1,00 MB` INT8 PoT, `exp=-2`) no tamanho total.
 
-| Checkpoint / Variante | Encoder (`.espdl`) | Decoder (`.espdl`) | Total | Loss | PPL | Acc | BLEU | chrF |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`v08` base** `onnx_fp32` | 9,06 MB | 9,98 MB | 19,03 MB | 0.6032 | 1.8279 | 88.65% | 76.78 | 84.02 |
-| **`v08` base** `w8a8` | 2,38 MB | 2,55 MB | 4,93 MB | 0.6572 | 1.9294 | 87.62% | 75.45 | 83.25 |
-| **`v08` base** `w8a16` | 2,45 MB | 2,59 MB | 5,04 MB | 0.6042 | 1.8297 | 88.13% | 75.86 | 83.69 |
-| **`v08` QAT `w8a8`** `onnx_fp32` | 9,06 MB | 9,98 MB | 19,03 MB | 0.5791 | 1.7845 | 88.37% | 74.78 | 82.75 |
-| **`v08` QAT `w8a8` (`w8a8`)** | **2,38 MB** | **2,55 MB** | **4,93 MB** | **0.6133** | **1.8465** | **87.26%** | **76.44** | **84.47** |
-| **`v08` QAT `w8a8` (`w8a16`)** | **2,45 MB** | **2,59 MB** | **5,05 MB** | **0.5754** | **1.7778** | **88.29%** | 75.65 | 83.29 |
+| Checkpoint / Variante | Total (`.espdl` + `emb_table.bin`) | Loss | PPL | Acc | BLEU | chrF |
+|---|---:|---:|---:|---:|---:|---:|
+| **`v08` base** `onnx_fp32` | 15,05 MB | 0.6032 | 1.8279 | 88.65% | 76.78 | 84.02 |
+| **`v08` base** `w8a8` | **3,89 MB** | 0.6568 | 1.9286 | 87.70% | **75.89** | **83.84** |
+| **`v08` base** `w8a16` | **3,95 MB** | 0.6089 | 1.8383 | 88.29% | 75.67 | 83.44 |
+| **`v08` QAT `w8a8`** `onnx_fp32` | 15,05 MB | 0.5791 | 1.7845 | 88.37% | 74.78 | 82.75 |
+| **`v08` QAT `w8a8` (`w8a8`)** *(Validado no ESP32-S3)* | **3,89 MB** | **0.6338** | **1.8848** | **86.83%** | **74.83** | **83.63** |
+| **`v08` QAT `w8a8` (`w8a16`)** | **3,95 MB** | **0.5832** | **1.7918** | **88.41%** | **75.86** | **83.38** |
 
-### Conclusões de Deploy (ESP32-S3)
-- **Principal (`Full INT8` + KV-cache):** `len64_qat_w8a8 / w8a8` (`4,93 MB`, `Loss 0.6133`, `Acc 87.26%`, `BLEU 76.44`, `chrF 84.47`, `4/4` amostras limpas).
-- **Alternativa (`W8A16` + KV-cache):** `len64_qat_w8a8 / w8a16` (`5,05 MB`, `Loss 0.5754`, `Acc 88.29%`) — menor Loss e maior Acc entre todas as versões quantizadas.
+### Conclusões de Deploy (ESP32-S3 — Validado em Hardware)
+- **Principal (`Full INT8` + KV-cache):** `len64_qat_w8a8 / w8a8` (`3,89 MB` totais: `1,40 MB` enc + `1,55 MB` dec + `1,00 MB` `emb_table.bin`) — rodando em hardware no ESP32-S3 N16R8 a **`23,4 – 25,6 tok/s`** (`enc ~269 ms`, `dec ~39–43 ms/tok`, `3,85 MB` PSRAM livre, `Decoder self-test: OK`).
+- **Alternativa (`W8A16` + KV-cache):** `len64_qat_w8a8 / w8a16` (`3,95 MB` totais, `Loss 0.5832`, `Acc 88.41%`, `BLEU 75.86`) — menor Loss e maior Acc entre todas as versões quantizadas.
 - Usar `--no-test-values` na geração final para remover vetores de teste dos `.espdl`.

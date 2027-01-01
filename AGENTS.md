@@ -79,17 +79,26 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
    - Exportação **ESP-DL (`L=64`, `opset 23` com `RMSNormalization` nativo + embedding `INT8` em `w8a16`)** validada:
      - **`v07` base `w8a16` (`4,43 MB`):** `Loss 0.6686`, **`Acc 87.62%`**, **`BLEU 77.24`**, **`chrF 84.30`** (melhor qualidade embarcada).
      - **`v07` QAT `w8a8` (`4,34 MB`):** `Loss 0.7032`, **`Acc 86.43%`**, **`BLEU 74.75`**, **`chrF 82.73`** (`+6,44` BLEU sobre PTQ puro `68.31`, superando `v06 onnx_fp32`).
-15. **`pytorch_exp/dgx/dgx_v08_pth_tinystories_jin_hf/` & `export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/` — CONCLUÍDO (Campeão Absoluto 🏆)**
+15. **`pytorch_exp/dgx/dgx_v08_pth_tinystories_jin_hf/`, `export/dgx_pytorch/export_esp_dl_dgx_v08_kvcache/` & `firmware/esp-dl-firmware/esp_dl_dgx_v08_kvcache/` — CONCLUÍDO (Campeão Embarcado ESP32-S3 🏆)**
    - `6E/2D`, `d=128`, **GQA 2:1 (`H=4, kv_heads=2`)**, `SwiGLU=384`, `RMSNorm`, `RoPE`, `QK-Norm`, contrato nativo de KV-cache (`encode_kv` + `decode_step`), **`2.722.944` params**.
-   - **Base (`100k` steps, `56,2 min`):** `Val 0.3343`, **`Test Loss 0.3154`**, **`PPL 1.3708`**, **`Test Acc 92.46%`**, **`BLEU 69.28 / chrF 79.38`** (`200` amostras via KV-cache).
-   - **QAT PoT `w8a8` (`+8k` steps, `16,6 min`):** `Val 0.2960`, **`Test Loss 0.2774`**, **`PPL 1.3197`**, **`Test Acc 92.34%`**, **`BLEU 68.77 / chrF 79.02`** (supera `v07` base FP32).
-   - **Exportação ESP-DL com KV-cache explícito (`L=64`, `opset 23`, 1 token/passo no decoder, `140` ops, GQA via reshape 4D sem `Expand`, `0` ops fora da matriz, paridade KV-cache `<= 7.6e-6`)** validada:
-     - **`v08` QAT `w8a8` (`4,93 MB`):** `Loss 0.6133`, `Acc 87.26%`, **`BLEU 76.44`**, **`chrF 84.47`** (`4/4` amostras limpas; principal candidato embarcado Full INT8 + KV-cache).
-     - **`v08` QAT `w8a16` (`5,05 MB`):** **`Loss 0.5754`**, **`Acc 88.29%`**, `BLEU 75.65`, `chrF 83.29` (menor Loss e maior Acc entre todas as versões quantizadas).
-     - **`v08` base `w8a8` (`4,93 MB`):** `Loss 0.6572`, `Acc 87.62%`, `BLEU 75.45`, `chrF 83.25` (PTQ puro já supera `v07 QAT w8a8`).
-16. **Próximos passos:**
-   - **Firmware ESP32-S3 com ESP-DL (`3.3.18`) + KV-cache:** rodar **`v08 QAT w8a8`** (`4,93 MB`) e **`v08 QAT w8a16`** (`5,05 MB`) na placa para medir `tok/s`, PSRAM e paridade real vs. TFLM `v6-len64` (`1,57 tok/s`).
-   - **Otimização TFLM W8A32 (`fully_connected.cc`):** opcionalmente paralelizar `EvalHybridFloatInt8` em 2 cores (`esp_nn_dual_core_run`) + quantização dinâmica assimétrica.
+   - **Base (`100k` steps, `56,2 min`):** `Val 0.3343`, `Test Loss 0.3154`, `PPL 1.3708`, `Test Acc 92.46%`, `BLEU 69.28 / chrF 79.38` (`200` amostras via KV-cache).
+   - **QAT PoT `w8a8` (`+8k` steps, `16,6 min`):** `Val 0.2960`, `Test Loss 0.2774`, `PPL 1.3197`, `Test Acc 92.34%`, `BLEU 68.77 / chrF 79.02`.
+   - **Exportação ESP-DL `3.3.18` (KV-cache explícito, `L=64`, `opset 23`, sem `Gather`/`Split`, `emb_table.bin` externo único de `1,00 MB`, `RMSNorm scale FP32`):**
+     - **`v08` QAT `w8a8` (`3,89 MB` totais):** `Loss 0.6338`, `Acc 86.83%`, `BLEU 74.83`, `chrF 83.63`.
+     - **`v08` QAT `w8a16` (`3,95 MB` totais):** `Loss 0.5832`, `Acc 88.41%`, `BLEU 75.86`, `chrF 83.38`.
+     - **`v08` base `w8a8` (`3,89 MB` totais):** `Loss 0.6568`, `Acc 87.70%`, `BLEU 75.89`, `chrF 83.84`.
+   - **Validado em hardware no ESP32-S3 N16R8 (`firmware/esp-dl-firmware/esp_dl_dgx_v08_kvcache/`, `v08 QAT w8a8`, partições dedicadas `enc_mod`/`dec_mod` + LittleFS `tokenizer.json` + `emb_table.bin`):**
+     - **`Decoder self-test: OK` bit-exact** (`code=0` nas 5 saídas, incluindo `logits [1, 8192]`), `4/4` frases padrão idênticas ao ESP-PPQ no PC.
+     - **Velocidade (`mode=multi`):** Encoder `~269 ms`, Decoder **`39,1 – 43,8 ms/tok` (`22,8 – 25,6 tok/s`, `~15×` mais rápido que TFLM `v6`)**, frase completa em `0,71 – 0,91 s`, parágrafo de 3 frases (`48→48` tokens) em `2,23 s`.
+     - **Memória:** **`3,85 MB` PSRAM livre** (`3.856.156 B`, zero leak).
+16. **`pytorch_exp/dgx/dgx_v09_pth_tinystories_m_teacher/` — CONCLUÍDO (Modelo Professor / Campeão Absoluto 🏆)**
+   - Arquitetura Chinchilla p/ `TinyStories-pt-BR`: **`6E/6D`, `d=384`, GQA 2:1 (`H=6, kv_heads=3, D=64`), `SwiGLU=1024`, `RMSNorm`, `RoPE`, `QK-Norm`, sem bias, 3-way tying, `25.278.720` params (`~25,3M`)**.
+   - Treinado na H100 (`BF16` + `torch.compile`, `B=128`, `peak_lr=8e-4 → 3e-5`, `warmup=4k`, `dropout=0.1`, `wd=0.05`, **`label_smoothing=0.0`** p/ preservar *dark knowledge* em KD, `100k` steps em `4h 15m`):
+     - `20/20` validações com `best=SIM`, zero overfitting (`train 0.1245 / val 0.1381 / test 0.1284`).
+     - **`Val Loss 0.1381`**, **`Test Loss 0.1284`** (`-59,3%` vs `v08`), **`Test PPL 1.1370`**, **`Test Acc 95.70%`** (`+3,24 pp`), **`BLEU 74.40 / chrF 82.38`** (`200` histórias greedy, `+5,12` BLEU).
+17. **Próximos passos:**
+   - **Destilação (`v09-M` → `v10` embarcado ESP32-S3):** aplicar **Sequence-Level KD** (`beam=4` sobre o conjunto de treino) e/ou **Online Logit KD** (`BF16`) + QAT `w8a8` para transferir o salto de qualidade do `v09-M` (`95.70%` Acc) para a arquitetura embarcada (`2,7M` params, `~25 tok/s`).
+   - **Benchmark `w8a16` e modos `single`/`auto` no ESP32-S3:** testar `Upload Models W8A16` e `/profile` no firmware `v08` (e opcionalmente `esp_wifi_set_ps(WIFI_PS_NONE)` para eliminar latência de modem sleep).
 
 ---
 
@@ -136,6 +145,11 @@ Repositório de experimentos de NLP sobre o dataset [`DominuZ/TinyStories-pt-BR`
   - *`FULLY_CONNECTED` híbrido (`F32 × I8 → F32`):* stock TFLM `v1.4.4` rejeita `dynamic_int8`; requer `firmware/components/patches/tflite-lib/hybrid-fc-f32-i8-esp-nn.patch` (SIMD `esp_nn_dot_s8_unaligned_esp32s3` para `accum_depth % 16 == 0`).
   - *`esp-nn` suporta apenas `INT8`:* não possui kernels `FP16`/`FP32` (ESP32-S3 só tem FPU escalar `FP32` e PIE 128-bit `INT8`/`INT16`).
   - *Arredondamento W8A8 (`esp-nn` vs. LiteRT x86_64):* double-rounding vs. single-rounding gera diferença legal de `±1 LSB` no 1º `FULLY_CONNECTED` (`op=4`), que pode inverter `argmax` em modelos `w8a8`.
+- **Firmware ESP32-S3 (`espressif/esp-dl ==3.3.18` / `esp-ppq 1.3.18`):**
+  - *`Gather` dinâmico (`dl_module_gather.hpp:45`):* exige `indices` constante; externalizar embeddings em `emb_table.bin` único (`1,00 MB` INT8) e passar `rope_cos`/`rope_sin` como entradas no decoder (também economiza `~1 MB` PSRAM).
+  - *`Split` sem vetor `m_split` (`dl_module_split.hpp:65-71`):* trata `num_outputs` como tamanho da fatia; substituir `torch.split` por slicing explícito (`0:16` / `16:32` → `Slice` constante).
+  - *`RMSNormalization` `scale` (`dl_module_rms_normalization.hpp:71`):* `esp-dl 3.3.18` lê `scale` como `float*` (`rmsnorm_*_f32w`), mas `esp-ppq 1.3.18` quantiza para `INT8` por padrão; manter `input_quantization_config[1].state = QuantizationStates.FP32` em `RMSNormalization`.
+  - *`MODEL_LOCATION_IN_FLASH_PARTITION`:* partições em `partitions.csv` precisam usar `Type=data, SubType=spiffs`.
 - **Download do Hugging Face (`httpx2` + `brotli`):** passar `headers={"Accept-Encoding": "gzip, deflate"}` se der `TypeError: process() takes no keyword arguments`. Dataset público (sem `HF_TOKEN`).
 
 ---

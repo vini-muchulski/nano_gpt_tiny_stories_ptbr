@@ -57,3 +57,13 @@ curl http://192.168.10.12/profile
 ESP32_IP=192.168.10.12 python3 python/check_parity.py --mode onnx_fp32
 ESP32_IP=192.168.10.12 python3 python/check_parity.py --mode w8a8
 ```
+
+## Resultados Medidos em Hardware (ESP32-S3 N16R8, `v08 QAT w8a8`, `mode=multi`)
+
+- **Auto-teste (`dl::Model::test()`):** Decoder **`Test Pass!` bit-exact** (`code=0` nas 5 saídas, incluindo `logits [1, 8192]`); Encoder com diferença máxima de `1 LSB` (`-11` vs `-10` após 6 camadas).
+- **Memória:** **`3,85 MB` PSRAM livre** (`3.856.156 B`, maior bloco `3,80 MB`, zero leak entre chamadas) + `53–56 KB` RAM interna livre.
+- **Velocidade:**
+  - **Encoder (`6` camadas, `L=64`):** **`266 – 274 ms`** (vs `370 ms` do TFLM `v6` com `2` camadas).
+  - **Decoder (`2` camadas, KV-cache 1-token):** **`39,1 – 43,8 ms/token` (`22,8 – 25,6 tok/s`)** — **`~15×` mais rápido** que o TFLM `v6-len64` (`635 ms/token`, `1,57 tok/s`), com modelo `58%` maior (`2,72M` vs `1,72M` params).
+  - **Latência total:** `0,71 – 0,91 s` em frases simples (`10–15` tokens); `2,23 s` em parágrafo de 3 frases (`48 → 48` tokens, vs `25,1 s` no TFLM `v6`).
+- **Qualidade:** `4/4` frases padrão idênticas à simulação `w8a8` do ESP-PPQ no PC.
