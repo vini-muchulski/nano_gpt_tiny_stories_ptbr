@@ -36,13 +36,13 @@ from tokenizer import SubwordTokenizer
 def test_parameter_count_weight_tying_and_bias_free() -> None:
     cfg = ModelConfig(
         vocab_size=8192,
-        d_model=128,
+        d_model=384,
         num_encoder_layers=6,
-        num_decoder_layers=2,
-        ffn_units=384,
-        num_heads=4,
-        num_kv_heads=2,
-        dropout_rate=0.05,
+        num_decoder_layers=6,
+        ffn_units=1024,
+        num_heads=6,
+        num_kv_heads=3,
+        dropout_rate=0.1,
         norm_eps=1e-6,
         rope_theta=10000.0,
         use_qk_norm=True,
@@ -50,15 +50,15 @@ def test_parameter_count_weight_tying_and_bias_free() -> None:
         tie_weights=True,
     )
     model = Transformer(cfg)
-    assert model.count_parameters() == 2_722_944, (
-        f"Esperado 2.722.944, obtido {model.count_parameters()}"
+    assert model.count_parameters() == 25_278_720, (
+        f"Esperado 25.278.720, obtido {model.count_parameters()}"
     )
     assert model.shared_embedding is not None
     assert model.encoder.embedding is model.shared_embedding
     assert model.decoder.embedding is model.shared_embedding
     assert model.output_projection.weight is model.shared_embedding.weight
     assert len(model.encoder.encoder_layers) == 6
-    assert len(model.decoder.decoder_layers) == 2
+    assert len(model.decoder.decoder_layers) == 6
 
     for module in model.modules():
         if isinstance(module, nn.Linear):
@@ -92,6 +92,7 @@ def test_initial_loss_scale_and_label_smoothing() -> None:
         num_decoder_layers=2,
         ffn_units=256,
         num_heads=4,
+        num_kv_heads=2,
     )
     model = Transformer(cfg).eval()
     src = torch.randint(4, 100, (2, 16), dtype=torch.long)
@@ -116,6 +117,7 @@ def test_causal_and_padding_masks() -> None:
         num_decoder_layers=2,
         ffn_units=64,
         num_heads=4,
+        num_kv_heads=2,
         dropout_rate=0.0,
     )
     model = Transformer(cfg).eval()
@@ -141,9 +143,9 @@ def test_causal_and_padding_masks() -> None:
 
 
 def test_cosine_schedule_and_weight_decay_groups() -> None:
-    peak = 1.5e-3
-    min_lr = 1e-4
-    warmup = 2_000
+    peak = 8e-4
+    min_lr = 3e-5
+    warmup = 4_000
     max_steps = 100_000
 
     assert math.isclose(cosine_warmup_lr(0, warmup, max_steps, peak, min_lr), peak / warmup, rel_tol=1e-9)
@@ -156,8 +158,8 @@ def test_cosine_schedule_and_weight_decay_groups() -> None:
     )
     assert math.isclose(cosine_warmup_lr(max_steps - 1, warmup, max_steps, peak, min_lr), min_lr, rel_tol=1e-9)
 
-    model = Transformer(ModelConfig(vocab_size=64, d_model=32, num_encoder_layers=2, num_decoder_layers=1, ffn_units=64, num_heads=4))
-    groups = build_optimizer_param_groups(model, weight_decay=0.01)
+    model = Transformer(ModelConfig(vocab_size=64, d_model=32, num_encoder_layers=2, num_decoder_layers=1, ffn_units=64, num_heads=4, num_kv_heads=2))
+    groups = build_optimizer_param_groups(model, weight_decay=0.05)
     assert len(groups) == 2
     decay_ids = {id(p) for p in groups[0]["params"]}
     no_decay_ids = {id(p) for p in groups[1]["params"]}
@@ -189,6 +191,7 @@ def test_overfit_single_batch() -> None:
             num_decoder_layers=1,
             ffn_units=64,
             num_heads=4,
+            num_kv_heads=2,
             dropout_rate=0.0,
             max_source_length=16,
             max_target_length=16,
@@ -243,6 +246,7 @@ def test_shared_tokenizer_and_greedy() -> None:
             num_decoder_layers=1,
             ffn_units=64,
             num_heads=2,
+            num_kv_heads=1,
         )
     )
     out = translate_greedy(model, sample, tok, max_source_length=32, max_target_length=8, device=torch.device("cpu"))

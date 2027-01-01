@@ -1,43 +1,43 @@
-# DGX v08 GQA + KV-Cache (PyTorch) — Transformer TinyStories EN→PT-BR
+# DGX v09-M Teacher (PyTorch) — Transformer 25,3M TinyStories EN→PT-BR
 
-> **Status:** CONCLUÍDO — Treinado na H100 (`base` `100k` steps + `QAT w8a8` `+8k` steps), novo melhor modelo do repositório (`Test Acc 92.46%` / `BLEU 69.28` base; `Test Acc 92.34%` / `BLEU 68.77` `FakeQuant w8a8`).
+> **Status:** PRONTO PARA TREINO — Modelo professor (`25.278.720` params, ponto Chinchilla para `TinyStories-pt-BR`) projetado para máxima qualidade em EN→PT-BR e futura destilação (Sequence-Level KD e Online Logit KD) em modelos embarcados ESP32-S3.
 
 ## Objetivo
 
-Evoluir a `v7` (`2,17M` params, `Test Acc 92.03%`, `BLEU 68.59`, `QAT w8a8 Acc 91.95%`) incorporando os ganhos arquiteturais e de inferência embarcada inspirados em [`hf_source/`](hf_source/README.md) (`tiny-llm-esp32s3-3m`), mantendo o modelo dentro do orçamento de **ESP-DL `w8a8` + PSRAM (8 MB)** no ESP32-S3 N16R8:
+Treinar um modelo professor `~9,3×` maior que o `v08` (`2,72M` params) sobre os `2.106.738` pares válidos de treino (`~480M` tokens alvo PT-BR, `~19,0` tokens/param por época), mantendo compatibilidade exata de tokenizador e contrato de KV-cache:
 
-1. **+50% de capacidade no corpo (`1,12M → 1,67M` params):** Encoder ampliado para `6` camadas (`6E / 2D`) e `SwiGLU` expandido para `384`, mantendo `d_model=128` e `vocab=8192` (sem inflar a duplicação do embedding nos `.espdl`).
-2. **GQA 2:1 (`num_heads=4`, `num_kv_heads=2`, `head_dim=32`):** corta pela metade as projeções `W_k`/`W_v`, o tamanho do KV-cache (`32 KiB` INT8 em `L=64`, `64 KiB` em `L=128`) e a banda de leitura de `K/V` por token.
-3. **Contrato nativo de KV-cache (`encode_kv` + `decode_step` de 1 token):** pré-computa `cross_k/v` das 2 camadas do Decoder uma única vez e decodifica token a token com `RoPE(start_pos=pos)` — mesmo contrato de fronteira de grafo usado em `model.espdl` com KV-cache externo.
+1. **Capacidade no ponto Chinchilla (`25,28M` params):** `6E / 6D`, `d_model=384`, `SwiGLU=1024` (`2,67×d`, múltiplo de `64` para Tensor Cores), eliminando o gargalo do decoder raso (`2 → 6` camadas) do modelo embarcado.
+2. **GQA 2:1 (`num_heads=6`, `num_kv_heads=3`, `head_dim=64`):** corta o KV-cache e a banda de leitura de K/V pela metade, acelerando futura geração com beam search (Sequence-Level KD).
+3. **Pronto para Logit KD:** mantém o mesmo `ByteLevel BPE 8.192` da raiz (`tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json`) e treina com **`label_smoothing=0.0`** para preservar a distribuição relativa dos logits secundários (*dark knowledge*).
 
 ---
 
-## 1. Arquitetura (`2.722.944` params — `~2,72M`)
+## 1. Arquitetura (`25.278.720` params — `~25,3M`)
 
-| Componente | `v7` (baseline) | `v8` (GQA + KV-Cache) | Impacto |
+| Componente | `v08` (Student ESP32-S3) | `v09-M` (Teacher) | Impacto |
 | :--- | :--- | :--- | :--- |
-| **Profundidade (Enc / Dec)** | `4 / 2` | **`6 / 2`** (*Deep Encoder, Shallow Decoder*) | `+50%` profundidade no Encoder; Decoder mantém `2` camadas |
-| **Dimensão / Heads** | `d=128`, `H=4` (MHA) | **`d=128`, `H=4`, `kv_heads=2` (GQA 2:1, `D=32`)** | `-50%` tamanho de `W_k`/`W_v` e `-50%` KV-cache (`self+cross`) |
-| **FFN** | `SwiGLU(256)` | **`SwiGLU(384)`** (sem bias) | `+50%` capacidade de FFN por camada |
-| **Norm / Posição / Atenção** | Pre-Norm `RMSNorm` + `RoPE` + `QK-Norm` | **Mantidos** (`RoPE` com `start_pos` incremental) | Estabilidade comprovada para `w8a8` |
-| **Bias & Tying** | Sem bias + 3-way tying (`8192`) | **Mantidos** (`8192`, mesmo cache `memmap`) | Zero retrabalho de tokenizador/dados |
-| **Parâmetros (Corpo / Total)** | `1,12M` / `2,17M` | **`1,67M` / `2,72M`** | `~4,8 MB` estimado em ESP-DL `w8a8` (cabe na PSRAM) |
+| **Profundidade (Enc / Dec)** | `6 / 2` | **`6 / 6`** | Decoder `3×` mais profundo p/ fluência e concordância em PT-BR |
+| **Dimensão / Heads** | `d=128`, `H=4`, `kv=2` (`D=32`) | **`d=384`, `H=6`, `kv=3` (GQA 2:1, `D=64`)** | `3×` largura e `head_dim=64` ótimo p/ RoPE e SDPA |
+| **FFN** | `SwiGLU(384)` | **`SwiGLU(1024)`** (sem bias) | `+7×` capacidade de FFN por camada |
+| **Norm / Posição / Atenção** | Pre-Norm `RMSNorm` + `RoPE` + `QK-Norm` | **Mantidos** (`norm_eps=1e-6`, `rope_theta=10000`) | Estabilidade comprovada em `BF16` |
+| **Bias & Tying** | Sem bias + 3-way tying (`8192`) | **Mantidos** (`8192`, mesmo cache `memmap`) | Alinhamento 1:1 de logits p/ destilação |
+| **Parâmetros (Emb / Corpo / Total)** | `1,05M` / `1,67M` / `2,72M` | **`3,15M` / `22,13M` / `25,28M`** | `19,0` tokens alvo / param por época |
 
 ### Detalhamento de Parâmetros
-- **Embedding (3-way tied, sem bias):** `8.192 × 128 = 1.048.576`
-- **Encoder (6 camadas):** `6 × [49.216 (GQA + QK-Norm) + 147.456 (SwiGLU 384) + 256 (RMSNorm)] = 1.181.568`
-- **Decoder (2 camadas):** `2 × [98.432 (self+cross GQA + QK-Norm) + 147.456 (SwiGLU 384) + 384 (RMSNorm)] = 492.544`
-- **Normas finais (Enc + Dec):** `2 × 128 = 256`
-- **Total geral:** **`2.722.944` params**
+- **Embedding (3-way tied, sem bias):** `8.192 × 384 = 3.145.728`
+- **Encoder (6 camadas):** `6 × [442.368 (GQA 6/3) + 1.179.648 (SwiGLU 1024) + 896 (RMSNorm + QK-Norm)] = 9.737.472`
+- **Decoder (6 camadas):** `6 × [884.736 (self+cross GQA 6/3) + 1.179.648 (SwiGLU 1024) + 1.408 (RMSNorm + QK-Norm)] = 12.394.752`
+- **Normas finais (Enc + Dec):** `2 × 384 = 768`
+- **Total geral:** **`25.278.720` params**
 
 ---
 
 ## 2. Otimização e Treinamento
 
-- **Otimizador:** `AdamW(betas=(0.9, 0.95), eps=1e-8, weight_decay=0.01, fused=True)` (`weight_decay=0.0` em `Embedding` e `RMSNorm`).
-- **Schedule:** Linear warmup (`2.000`) + Cosine Decay (`peak_lr=1.5e-3 → min_lr=1e-4`), `max_steps=100_000`, `eval_every_steps=5_000`.
-- **Regularização:** `label_smoothing=0.05` no treino (`0.0` em val/teste), `dropout=0.05`, `grad_clip_norm=1.0`.
-- **H100:** `bfloat16`, SDPA causal FlashAttention-2, `CompiledTrainStep` (`forward + loss`), DataLoader em lote `int16`, TensorBoard ativo (`tb_logs/`).
+- **Otimizador:** `AdamW(betas=(0.9, 0.95), eps=1e-8, weight_decay=0.05, fused=True)` (`weight_decay=0.0` em `Embedding` e `RMSNorm`).
+- **Schedule:** Linear warmup (`4.000`) + Cosine Decay (`peak_lr=8e-4 → min_lr=3e-5`), `max_steps=100_000`, `eval_every_steps=5_000`, `early_stopping_patience=6`.
+- **Regularização:** `label_smoothing=0.0` (preserva *dark knowledge*), `dropout=0.1`, `grad_clip_norm=1.0`.
+- **H100:** `bfloat16`, `batch_size=128`, `eval_batch_size=128`, SDPA causal FlashAttention-2, `CompiledTrainStep` (`forward + loss`), DataLoader em lote `int16`, TensorBoard ativo (`tb_logs/`).
 - **Avaliação:** `Test Loss`/`PPL`/`Acc` no teste completo (`21.990` pares) + `BLEU`/`chrF` em `200` traduções greedy via `encode_kv` + `decode_step` (imprimindo `10` exemplos).
 
 ---
@@ -46,28 +46,14 @@ Evoluir a `v7` (`2,17M` params, `Test Acc 92.03%`, `BLEU 68.59`, `QAT w8a8 Acc 9
 
 ### 1. Sanity check pré-treino (CPU, `< 5s`)
 ```bash
-python3 pytorch_exp/dgx/dgx_v08_pth_tinystories_jin_hf/tests/test_sanity.py
+python3 pytorch_exp/dgx/dgx_v09_pth_tinystories_m_teacher/tests/test_sanity.py
 ```
-Valida `2.722.944` params, GQA `4/2`, **paridade numérica exata (`atol=1e-5`) entre `forward()` e `encode_kv()` + `decode_step()`** (tanto no modelo limpo quanto no modelo QAT), Cosine LR, dataset `int16`, overfit e tokenizador.
+Valida `25.278.720` params, GQA `6/3`, `6E/6D`, paridade numérica (`atol=1e-5`) entre `forward()` e `encode_kv()` + `decode_step()`, Cosine LR (`8e-4 → 3e-5`), dataset `int16`, overfit e tokenizador.
 
 ### 2. Treinamento via Jupyter (DGX)
 Abra [`training_notebook.ipynb`](training_notebook.ipynb), ajuste `CUDA_VISIBLE_DEVICES` na célula 1 conforme `nvidia-smi` e execute as células em ordem.
 
-### 3. Treinamento via CLI (DGX ou local)
+### 3. Treinamento via CLI (DGX)
 ```bash
-python3 -u pytorch_exp/dgx/dgx_v08_pth_tinystories_jin_hf/train.py --gpu 1
+python3 -u pytorch_exp/dgx/dgx_v09_pth_tinystories_m_teacher/train.py --gpu 0
 ```
-
-### 4. Fine-tuning QAT `w8a8` opcional (pós-treino)
-Abra [`qat/qat_notebook.ipynb`](qat/qat_notebook.ipynb) após desligar o kernel do treino base (saídas 100% isoladas em `qat/`).
-
----
-
-## 4. Resultados Medidos (H100 80GB, Teste Completo — `21.990` pares)
-
-- **Custo (`FlopCounterMode`, `batch=1`):** `L=512`: `4.123 GFLOPs` (`2.061 GMACs`); `L=64`: `0.369 GFLOPs` (`0.185 GMACs`).
-- **Base (`100k` steps, `56,2 min`, `~30 step/s`):** `best_step=100.000`, `Val Loss 0.3343`, **`Test Loss 0.3154`**, **`Test PPL 1.3708`**, **`Test Acc 92.46%`**, **`BLEU 69.28 / chrF 79.38`** (`200` amostras via `encode_kv` + `decode_step`).
-- **QAT `w8a8` (`+8k` steps, `16,6 min`, `~8,0 step/s`, `111` observadores PoT, `label_smoothing=0.0`, `dropout=0.0`):**
-  - Pré-QAT (`step 0`): `val_loss=0.3612`, `val_acc=91.54%` (`-0.46 pp` vs base FP32).
-  - Pós-QAT FP32: `Test Loss 0.2696`, `Test PPL 1.3095`, `Test Acc 92.52%`.
-  - **Pós-QAT `FakeQuant w8a8`:** `Val Loss 0.2960`, **`Test Loss 0.2774`**, **`Test PPL 1.3197`**, **`Test Acc 92.34%`**, **`BLEU 68.77 / chrF 79.02`** (`99,3%` do BLEU FP32; supera o `v7` base FP32).

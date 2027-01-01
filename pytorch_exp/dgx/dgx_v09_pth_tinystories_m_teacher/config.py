@@ -19,7 +19,7 @@ def apply_gpu_from_argv(argv: list[str] | None = None) -> None:
             return
 
 
-EXPERIMENT_NAME = "dgx_v08_pth_tinystories_jin_hf"
+EXPERIMENT_NAME = "dgx_v09_pth_tinystories_m_teacher"
 DATA_MARKER = Path("dataset/raw/TinyStories-pt-BR/data")
 SHARED_TOKENIZER_REL = Path("tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json")
 
@@ -43,13 +43,13 @@ def find_experiment_dir(start: str | Path | None = None) -> Path:
 @dataclass
 class ModelConfig:
     vocab_size: int = 8192
-    d_model: int = 128
+    d_model: int = 384
     num_encoder_layers: int = 6
-    num_decoder_layers: int = 2
-    ffn_units: int = 384
-    num_heads: int = 4
-    num_kv_heads: int = 2
-    dropout_rate: float = 0.05
+    num_decoder_layers: int = 6
+    ffn_units: int = 1024
+    num_heads: int = 6
+    num_kv_heads: int = 3
+    dropout_rate: float = 0.1
     norm_eps: float = 1e-6
     rope_theta: float = 10000.0
     use_qk_norm: bool = True
@@ -74,10 +74,10 @@ class DataConfig:
 @dataclass
 class TrainConfig:
     batch_size: int = 128
-    eval_batch_size: int = 256
-    peak_lr: float = 1.5e-3
-    min_lr: float = 1e-4
-    warmup_steps: int = 2_000
+    eval_batch_size: int = 128
+    peak_lr: float = 8e-4
+    min_lr: float = 3e-5
+    warmup_steps: int = 4_000
     max_steps: int = 100_000
     eval_every_steps: int = 5_000
     log_every_steps: int = 200
@@ -85,8 +85,8 @@ class TrainConfig:
     adam_beta1: float = 0.9
     adam_beta2: float = 0.95
     adam_eps: float = 1e-8
-    weight_decay: float = 0.01
-    label_smoothing: float = 0.05
+    weight_decay: float = 0.05
+    label_smoothing: float = 0.0
     grad_clip_norm: float | None = 1.0
     mixed_precision: str = "bfloat16"
     compile_model: bool = True
@@ -100,7 +100,7 @@ class TrainConfig:
 @dataclass
 class ExperimentConfig:
     experiment_name: str = EXPERIMENT_NAME
-    checkpoint_subdir: str = "transformer_2.7M_6e2d_d128_gqa4x2_swiglu384_qknorm_b128_bf16"
+    checkpoint_subdir: str = "transformer_25.3M_6e6d_d384_gqa6x3_swiglu1024_qknorm_b128_bf16"
     gpu_id: str | None = None
     model: ModelConfig = field(default_factory=ModelConfig)
     data: DataConfig = field(default_factory=DataConfig)
@@ -218,7 +218,7 @@ class ExperimentConfig:
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Treino PyTorch do Transformer Moderno GQA+KV-Cache TinyStories EN-PTBR (v08)."
+        description="Treino PyTorch do Transformer Professor Medium GQA TinyStories EN-PTBR (v09-M)."
     )
     parser.add_argument("--experiment-name", type=str, default=EXPERIMENT_NAME)
     parser.add_argument("--gpu", type=str, default=None)
@@ -228,13 +228,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--no-cache", action="store_true")
 
-    parser.add_argument("--d-model", type=int, default=128)
+    parser.add_argument("--d-model", type=int, default=384)
     parser.add_argument("--num-encoder-layers", type=int, default=6)
-    parser.add_argument("--num-decoder-layers", type=int, default=2)
-    parser.add_argument("--ffn-units", type=int, default=384)
-    parser.add_argument("--num-heads", type=int, default=4)
-    parser.add_argument("--num-kv-heads", type=int, default=2)
-    parser.add_argument("--dropout-rate", type=float, default=0.05)
+    parser.add_argument("--num-decoder-layers", type=int, default=6)
+    parser.add_argument("--ffn-units", type=int, default=1024)
+    parser.add_argument("--num-heads", type=int, default=6)
+    parser.add_argument("--num-kv-heads", type=int, default=3)
+    parser.add_argument("--dropout-rate", type=float, default=0.1)
     parser.add_argument("--norm-eps", type=float, default=1e-6)
     parser.add_argument("--rope-theta", type=float, default=10000.0)
     parser.add_argument("--no-qk-norm", action="store_true")
@@ -244,16 +244,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-generation-length", type=int, default=256)
 
     parser.add_argument("--batch-size", type=int, default=128)
-    parser.add_argument("--eval-batch-size", type=int, default=256)
-    parser.add_argument("--peak-lr", type=float, default=1.5e-3)
-    parser.add_argument("--min-lr", type=float, default=1e-4)
-    parser.add_argument("--warmup-steps", type=int, default=2_000)
+    parser.add_argument("--eval-batch-size", type=int, default=128)
+    parser.add_argument("--peak-lr", type=float, default=8e-4)
+    parser.add_argument("--min-lr", type=float, default=3e-5)
+    parser.add_argument("--warmup-steps", type=int, default=4_000)
     parser.add_argument("--max-steps", type=int, default=100_000)
     parser.add_argument("--eval-every", type=int, default=5_000)
     parser.add_argument("--log-every", type=int, default=200)
     parser.add_argument("--patience", type=int, default=6)
-    parser.add_argument("--weight-decay", type=float, default=0.01)
-    parser.add_argument("--label-smoothing", type=float, default=0.05)
+    parser.add_argument("--weight-decay", type=float, default=0.05)
+    parser.add_argument("--label-smoothing", type=float, default=0.0)
     parser.add_argument("--grad-clip-norm", type=float, default=1.0)
     parser.add_argument(
         "--precision",
