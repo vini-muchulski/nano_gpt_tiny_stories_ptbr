@@ -1,0 +1,326 @@
+PyTorch:     2.10.0+cu128
+tokenizers:  0.23.3
+Device:      cuda (NVIDIA H100 80GB HBM3)
+Precision:   bfloat16 | torch.compile: True
+Modelo:      6E/6D | d=384 | H=6 (kv=3) | SwiGLU=1024 | QK-Norm=True | dropout=0.1
+Otimização:  AdamW(wd=0.05) | Cosine(8.0e-04->3.0e-05, warmup=4000, max=100,000) | label_smoothing=0.0 | grad_clip=1.0
+Dataset:     /home/jovyan/privado/wolosky_notebooks/github_repo_vini/nano_gpt_tiny_stories_ptbr/dataset/raw/TinyStories-pt-BR/data
+Cache:       /home/jovyan/privado/wolosky_notebooks/github_repo_vini/nano_gpt_tiny_stories_ptbr/dataset/processed/tinystories_bpe8k_dedup_src512_tgt512_val5000_trainall (ativo=True)
+Tokenizer:   /home/jovyan/privado/wolosky_notebooks/github_repo_vini/nano_gpt_tiny_stories_ptbr/tokenizers/bpe_bytelevel_8k_bilingual/tokenizer.json
+Checkpoints: /home/jovyan/privado/wolosky_notebooks/github_repo_vini/nano_gpt_tiny_stories_ptbr/pytorch_exp/dgx/dgx_v09_pth_tinystories_m_teacher/checkpoints/transformer_25.3M_6e6d_d384_gqa6x3_swiglu1024_qknorm_b128_bf16
+TensorBoard: /home/jovyan/privado/wolosky_notebooks/github_repo_vini/nano_gpt_tiny_stories_ptbr/pytorch_exp/dgx/dgx_v09_pth_tinystories_m_teacher/checkpoints/transformer_25.3M_6e6d_d384_gqa6x3_swiglu1024_qknorm_b128_bf16/tb_logs (ativo=True)
+Tokenizador: {"vocab_size": 8192, "pad_id": 0, "unknown_id": 1, "start_id": 2, "end_id": 3}
+Splits (cache memmap): {"train_pairs": 2106738, "discarded_train_pairs": 0, "removed_train_overlap": 7751, "validation_pairs": 4950, "discarded_validation_pairs": 0, "removed_validation_overlap": 50, "test_pairs": 21990, "discarded_test_pairs": 0}
+Batches: {"train": 16458, "validation": 39, "test": 172}
+Parâmetros: 25,278,720 | Weight tying (3-way): True
+Nenhum checkpoint encontrado; iniciando do zero.
+Próximo step: 1 / 100,000 (validação a cada 5,000 steps)
+Step   5,000/100,000 ( 0.30 ép) | lr=0.000800 | train_loss=1.7122 | train_acc=0.6844 | val_loss=0.3220 | val_acc=0.9115 | tempo=867.7s (5.8 step/s, ETA 4h34m47s) | best=SIM
+Step  10,000/100,000 ( 0.61 ép) | lr=0.000793 | train_loss=0.2776 | train_acc=0.9209 | val_loss=0.2453 | val_acc=0.9280 | tempo=774.5s (6.5 step/s, ETA 3h52m21s) | best=SIM
+Step  15,000/100,000 ( 0.91 ép) | lr=0.000775 | train_loss=0.2320 | train_acc=0.9310 | val_loss=0.2192 | val_acc=0.9337 | tempo=750.7s (6.7 step/s, ETA 3h32m42s) | best=SIM
+Step  20,000/100,000 ( 1.22 ép) | lr=0.000748 | train_loss=0.2097 | train_acc=0.9360 | val_loss=0.2052 | val_acc=0.9368 | tempo=759.6s (6.6 step/s, ETA 3h22m34s) | best=SIM
+Step  25,000/100,000 ( 1.52 ép) | lr=0.000713 | train_loss=0.1981 | train_acc=0.9387 | val_loss=0.1959 | val_acc=0.9390 | tempo=752.1s (6.6 step/s, ETA 3h08m02s) | best=SIM
+Step  30,000/100,000 ( 1.82 ép) | lr=0.000669 | train_loss=0.1900 | train_acc=0.9406 | val_loss=0.1882 | val_acc=0.9409 | tempo=879.9s (5.7 step/s, ETA 3h25m19s) | best=SIM
+Step  35,000/100,000 ( 2.13 ép) | lr=0.000618 | train_loss=0.1809 | train_acc=0.9427 | val_loss=0.1821 | val_acc=0.9424 | tempo=733.6s (6.8 step/s, ETA 2h38m57s) | best=SIM
+Step  40,000/100,000 ( 2.43 ép) | lr=0.000562 | train_loss=0.1745 | train_acc=0.9442 | val_loss=0.1765 | val_acc=0.9435 | tempo=735.2s (6.8 step/s, ETA 2h27m03s) | best=SIM
+Step  45,000/100,000 ( 2.73 ép) | lr=0.000502 | train_loss=0.1702 | train_acc=0.9453 | val_loss=0.1706 | val_acc=0.9452 | tempo=737.6s (6.8 step/s, ETA 2h15m14s) | best=SIM
+Step  50,000/100,000 ( 3.04 ép) | lr=0.000440 | train_loss=0.1647 | train_acc=0.9467 | val_loss=0.1660 | val_acc=0.9463 | tempo=763.8s (6.5 step/s, ETA 2h07m18s) | best=SIM
+Step  55,000/100,000 ( 3.34 ép) | lr=0.000377 | train_loss=0.1569 | train_acc=0.9486 | val_loss=0.1624 | val_acc=0.9473 | tempo=764.0s (6.5 step/s, ETA 1h54m36s) | best=SIM
+Step  60,000/100,000 ( 3.65 ép) | lr=0.000315 | train_loss=0.1538 | train_acc=0.9494 | val_loss=0.1582 | val_acc=0.9483 | tempo=756.1s (6.6 step/s, ETA 1h40m49s) | best=SIM
+Step  65,000/100,000 ( 3.95 ép) | lr=0.000256 | train_loss=0.1501 | train_acc=0.9504 | val_loss=0.1532 | val_acc=0.9494 | tempo=758.7s (6.6 step/s, ETA 1h28m31s) | best=SIM
+Step  70,000/100,000 ( 4.25 ép) | lr=0.000201 | train_loss=0.1419 | train_acc=0.9525 | val_loss=0.1497 | val_acc=0.9506 | tempo=766.4s (6.5 step/s, ETA 1h16m38s) | best=SIM
+Step  75,000/100,000 ( 4.56 ép) | lr=0.000152 | train_loss=0.1389 | train_acc=0.9534 | val_loss=0.1465 | val_acc=0.9516 | tempo=744.8s (6.7 step/s, ETA 1h02m04s) | best=SIM
+Step  80,000/100,000 ( 4.86 ép) | lr=0.000110 | train_loss=0.1360 | train_acc=0.9541 | val_loss=0.1433 | val_acc=0.9525 | tempo=748.1s (6.7 step/s, ETA 49m52s) | best=SIM
+Step  85,000/100,000 ( 5.16 ép) | lr=0.000075 | train_loss=0.1305 | train_acc=0.9557 | val_loss=0.1415 | val_acc=0.9530 | tempo=753.9s (6.6 step/s, ETA 37m42s) | best=SIM
+Step  90,000/100,000 ( 5.47 ép) | lr=0.000050 | train_loss=0.1270 | train_acc=0.9566 | val_loss=0.1396 | val_acc=0.9535 | tempo=769.8s (6.5 step/s, ETA 25m40s) | best=SIM
+Step  95,000/100,000 ( 5.77 ép) | lr=0.000035 | train_loss=0.1260 | train_acc=0.9569 | val_loss=0.1384 | val_acc=0.9539 | tempo=748.3s (6.7 step/s, ETA 12m28s) | best=SIM
+Step 100,000/100,000 ( 6.08 ép) | lr=0.000030 | train_loss=0.1245 | train_acc=0.9574 | val_loss=0.1381 | val_acc=0.9541 | tempo=748.7s (6.7 step/s, ETA 0s) | best=SIM
+Melhores pesos restaurados: /home/jovyan/privado/wolosky_notebooks/github_repo_vini/nano_gpt_tiny_stories_ptbr/pytorch_exp/dgx/dgx_v09_pth_tinystories_m_teacher/checkpoints/transformer_25.3M_6e6d_d384_gqa6x3_swiglu1024_qknorm_b128_bf16/best_model.pt (step 100,000)
+{
+  "experiment": "dgx_v09_pth_tinystories_m_teacher",
+  "framework": "pytorch 2.10.0+cu128",
+  "params": 25278720,
+  "best_weights_file": "best_model.pt",
+  "tokenizer_type": "bpe_bytelevel_8k_bilingual",
+  "config": {
+    "d_model": 384,
+    "num_encoder_layers": 6,
+    "num_decoder_layers": 6,
+    "ffn_units": 1024,
+    "num_heads": 6,
+    "num_kv_heads": 3,
+    "vocab_size": 8192,
+    "dropout_rate": 0.1,
+    "norm_eps": 1e-06,
+    "rope_theta": 10000.0,
+    "use_qk_norm": true,
+    "tie_weights": true,
+    "max_source_length": 512,
+    "max_target_length": 512,
+    "batch_size": 128,
+    "eval_batch_size": 128,
+    "peak_lr": 0.0008,
+    "min_lr": 3e-05,
+    "warmup_steps": 4000,
+    "max_steps": 100000,
+    "eval_every_steps": 5000,
+    "early_stopping_patience": 6,
+    "weight_decay": 0.05,
+    "label_smoothing": 0.0,
+    "grad_clip_norm": 1.0,
+    "mixed_precision": "bfloat16",
+    "compile_model": true,
+    "num_bleu_samples": 200,
+    "seed": 42
+  },
+  "training": {
+    "steps_per_epoch_equiv": 16458,
+    "steps_ran": 100000,
+    "best_step": 100000,
+    "epochs_equiv_ran": 6.08
+  },
+  "splits": {
+    "train_pairs": 2106738,
+    "discarded_train_pairs": 0,
+    "removed_train_overlap": 7751,
+    "validation_pairs": 4950,
+    "discarded_validation_pairs": 0,
+    "removed_validation_overlap": 50,
+    "test_pairs": 21990,
+    "discarded_test_pairs": 0
+  },
+  "best_validation_loss": 0.13812083824219845,
+  "test_loss": 0.1284,
+  "test_perplexity": 1.137,
+  "test_accuracy": 0.957
+}
+Resultados salvos em: /home/jovyan/privado/wolosky_notebooks/github_repo_vini/nano_gpt_tiny_stories_ptbr/pytorch_exp/dgx/dgx_v09_pth_tinystories_m_teacher/results.json
+
+EXEMPLO 1
+INGLÊS
+Bubbles sat in her backyard and sighed. She had been so looking forward to having a picnic today, but it had started to rain. She felt sad. 
+
+Suddenly, she heard a strange noise. It sounded like water dripping. She looked around to see where the noise was coming from and saw that the old statue in the corner was soaking! 
+
+Bubbles ran over to it, and noticed that the statue was broken. She asked it, "What happened?" 
+
+The statue said sadly, "I was never as strong as the other statues, so the heavy rain has made me crack." 
+
+Bubbles felt very sorry for the broken statue. She took it inside and said, "Don't worry - I will keep you safe and dry." 
+
+And so Bubbles found a way to enjoy the rainy day after all!
+REFERÊNCIA
+Bubbles estava sentada no quintal e suspirou. Ela estava muito ansiosa para fazer um piquenique naquele dia, mas começou a chover. Ela se sentiu triste.
+
+De repente, ela ouviu um barulho estranho. Parecia água pingando. Ela olhou ao redor para ver de onde vinha o barulho e percebeu que a antiga estátua no canto estava encharcada!
+
+Bubbles correu até ela e percebeu que a estátua estava quebrada. Ela perguntou: "O que aconteceu?"
+
+A estátua respondeu tristemente: "Eu nunca fui tão forte quanto as outras estátuas, então a forte chuva fez com que eu rachasse."
+
+Bubbles se sentiu muito triste pela estátua quebrada. Ela a levou para dentro e disse: "Não se preocupe, eu vou cuidar de você e mantê-la seca."
+
+E assim, Bubbles encontrou uma maneira de aproveitar o dia chuvoso, afinal!
+PREDIÇÃO
+Bubbles estava sentada no quintal e suspirava. Ela estava muito ansiosa para fazer um piquenique naquele dia, mas começou a chover. Ela se sentiu triste.
+
+De repente, ela ouviu um barulho estranho. Parecia água pingando. Ela olhou ao redor para ver de onde vinha o barulho e viu que a antiga estátua no canto estava encharcada!
+
+Bubbles correu até ela e percebeu que a estátua estava quebrada. Ela perguntou: "O que aconteceu?"
+
+A estátua respondeu tristemente: "Eu nunca fui tão forte quanto as outras estátuas, então a chuva forte me fez rachar."
+
+Bubbles ficou muito triste com a estátua quebrada. Ela a levou para dentro e disse: "Não se preocupe, eu vou cuidar de você e mantê-la seca."
+
+E assim, Bubbles encontrou uma maneira de aproveitar o dia chuvoso!
+
+EXEMPLO 2
+INGLÊS
+One day, Jack woke up feeling very excited. He jumped out of bed and went to the kitchen. He saw a yummy breakfast waiting for him on the table - his favorite cereal with bananas and milk. He quickly sat down and began eating. After he finished the breakfast, he realized something special was about to happen. He put on his shoes and ran outside. He saw a big surprise waiting for him: a shiny new bike! Jack was so happy he jumped up and down in excitement. He ran over to the bike and hugged it. He realized he was going to have lots of fun today!
+
+Jack took his new bike for a spin around the block. He pedaled it very fast and the breeze made his cheeks feel rosy and warm. After a while he decided it was time to go home and enjoy some yummy snacks. He went back inside and grabbed a few cookies. They were sweet and crunchy. Jack realized how lucky he was. He was so excited and thankful he did a little happy dance!
+REFERÊNCIA
+Um dia, João acordou sentindo-se muito animado. Ele pulou da cama e foi para a cozinha. Lá, encontrou um delicioso café da manhã na mesa – seu cereal favorito com bananas e leite. Ele se sentou rapidamente e começou a comer. Depois de terminar o café da manhã, percebeu que algo especial estava prestes a acontecer. Ele calçou seus sapatos e saiu correndo. Lá, encontrou uma grande surpresa: uma bicicleta nova e brilhante! João ficou tão feliz que começou a pular e dançar de alegria. Ele correu até a bicicleta e a abraçou. Ele percebeu que teria muito divertimento naquele dia!
+
+João levou sua nova bicicleta para passear pelo bairro. Pedalou rapidamente e a brisa fez suas bochechas ficarem rosadas e quentes. Depois de um tempo, decidiu que era hora de voltar para casa e desfrutar de alguns lanches deliciosos. Ele voltou para dentro e pegou algumas biscoitos. Eram doces e crocantes. João percebeu o quão sortudo ele era. Estava tão animado e grato que fez uma pequena dança de alegria!
+PREDIÇÃO
+Um dia, João acordou sentindo-se muito animado. Ele pulou da cama e foi para a cozinha. Viu um delicioso café da manhã esperando por ele na mesa – seu cereal favorito com bananas e leite. Ele se sentou rapidamente e começou a comer. Depois de terminar o café da manhã, percebeu que algo especial estava prestes a acontecer. Ele calçou seus sapatos e correu para fora. Viu uma grande surpresa: uma bicicleta nova e brilhante! João ficou tão feliz que começou a pular e dançar de alegria. Ele correu até a bicicleta e a abraçou. Percebeu que ia se divertir muito naquele dia!
+
+João levou sua nova bicicleta para dar uma volta no quarteirão. Pedalou muito rápido e a brisa fez suas bochechas ficarem rosadas e quentes. Depois de um tempo, decidiu que era hora de voltar para casa e aproveitar alguns lanches deliciosos. Ele voltou para dentro e pegou alguns biscoitos. Eram doces e crocantes. João percebeu o quão sortudo ele era. Estava tão animado e grato que começou a dançar de alegria!
+
+EXEMPLO 3
+INGLÊS
+Once upon a time, there was a little girl named Sue. Sue loved to help her mom in the kitchen. One day, Sue's mom asked her to get a teaspoon. Sue looked and looked, but she could not find one. She felt sad because she wanted to help.
+
+The next day, Sue's mom told her she needed to spread some jam on bread for lunch. Sue remembered that she could not find a teaspoon the day before. She thought that maybe she could find one today. She looked in all the places she could think of, but there was still no teaspoon available.
+
+Finally, Sue had an idea. She went to her toy box and found a tiny spoon from her toy tea set. She brought it to her mom and said, "I found a teaspoon!" Her mom smiled and said, "That's perfect!" Sue was so happy that she could help. She used the tiny spoon to spread the jam on the bread. From that day on, the tiny spoon from her toy tea set became their special teaspoon for spreading jam.
+REFERÊNCIA
+Há muito tempo, existia uma menina chamada Sofia. Sofia adorava ajudar sua mãe na cozinha. Um dia, a mãe de Sofia pediu que ela buscasse uma colher de chá. Sofia procurou por toda parte, mas não conseguiu encontrá-la. Ela ficou triste, pois queria ajudar.
+
+No dia seguinte, a mãe de Sofia disse que precisava espalhar geleia no pão para o almoço. Sofia se lembrou que não havia encontrado uma colher de chá no dia anterior. Ela pensou que talvez pudesse encontrá-la hoje. Procurou em todos os lugares que conseguiu imaginar, mas ainda não encontrou uma colher de chá.
+
+Finalmente, Sofia teve uma ideia. Ela foi para sua caixa de brinquedos e encontrou uma pequena colher do seu conjunto de chá de brinquedo. Ela mostrou para sua mãe e disse: "Encontrei uma colher de chá!". A mãe de Sofia sorriu e disse: "Perfeito!". Sofia ficou muito feliz por poder ajudar. Ela usou a pequena colher para espalhar a geleia no pão. A partir daquele dia, a pequena colher do seu conjunto de chá de brinquedo se tornou a colher especial deles para espalhar geleia.
+PREDIÇÃO
+Há muito tempo, existia uma menina chamada Sofia. Sofia adorava ajudar sua mãe na cozinha. Um dia, a mãe de Sofia pediu que ela pegasse uma colher de chá. Sofia procurou por toda parte, mas não conseguiu encontrar uma. Ela ficou triste, pois queria ajudar.
+
+No dia seguinte, a mãe de Sofia disse que precisava espalhar geleia no pão para o almoço. Sofia se lembrou de que não havia encontrado uma colher de chá no dia anterior. Ela pensou que talvez pudesse encontrá-la naquele dia. Procurou em todos os lugares que conseguiu pensar, mas ainda não encontrou uma colher de chá.
+
+Finalmente, Sofia teve uma ideia. Ela foi para sua caixa de brinquedos e encontrou uma pequena colher de chá de seu conjunto de chá de brinquedo. Ela levou para sua mãe e disse: "Eu encontrei uma colher de chá!". A mãe de Sofia sorriu e disse: "Perfeito!". Sofia ficou muito feliz por poder ajudar. Ela usou a pequena colher para espalhar a geleia no pão. A partir daquele dia, a pequena colher de chá de seu conjunto de chá de brinquedo se tornou sua colher especial para espalhar geleia.
+
+EXEMPLO 4
+INGLÊS
+Once there was a little girl who parted ways with her family in the morning. She loved to explore new things and found herself in a big forest. The forest looked very different and it was new to her.
+
+She adventured around the forest, discovering new things as she went. She saw a lot of trees and animals that she had never seen before. She was mesmerised by the new sights and sounds.
+
+After some time exploring, the little girl had worked up an appetite. She found some juicy berries to munch on and took a rest. 
+
+When she felt rested and full, she slowly parted ways with the forest and made her way home. She was excited to tell her family about her amazing day in the new forest!
+REFERÊNCIA
+Havia uma vez uma menina que se separou da sua família pela manhã. Ela adorava explorar coisas novas e acabou encontrando-se em uma grande floresta. A floresta parecia muito diferente e era nova para ela.
+
+Ela explorou a floresta, descobrindo coisas novas ao longo do caminho. Ela viu muitas árvores e animais que nunca tinha visto antes. Ela ficou fascinada pelas novas paisagens e sons.
+
+Após um tempo explorando, a menina ficou com fome. Ela encontrou algumas frutas saborosas para comer e descansou um pouco.
+
+Quando se sentiu descansada e satisfeita, ela lentamente se afastou da floresta e começou a caminho de casa. Ela estava ansiosa para contar à sua família sobre o dia incrível que teve na nova floresta!
+PREDIÇÃO
+Havia uma vez uma menina que se separava da família pela manhã. Ela adorava explorar coisas novas e se viu em uma grande floresta. A floresta parecia muito diferente e era nova para ela.
+
+Ela explorou a floresta, descobrindo coisas novas ao longo do caminho. Ela viu muitas árvores e animais que nunca tinha visto antes. Ela ficou fascinada pelas novas paisagens e sons.
+
+Após um tempo explorando, a menina ficou com fome. Ela encontrou algumas frutas saborosas para comer e descansou.
+
+Quando se sentiu descansada e satisfeita, ela lentamente se separou da floresta e voltou para casa. Ela estava ansiosa para contar à sua família sobre o dia incrível que teve na nova floresta!
+
+EXEMPLO 5
+INGLÊS
+Once upon a time, there was a pretty girl named Lily. She had a diary where she wrote about her day. One day, Lily went to the park and saw her friends skipping. She wanted to join them, but she didn't know how to skip. Her friends taught her how to skip and she was so happy! When she got home, she wrote about her new skill in her diary. Lily had a fun day with her friends and learned something new. The end.
+REFERÊNCIA
+Era uma vez, uma menina chamada Lívia, que era muito bonita. Ela tinha um diário onde escrevia sobre o seu dia. Um dia, Lívia foi ao parque e viu seus amigos pulando corda. Ela queria se juntar a eles, mas não sabia como pular corda. Seus amigos ensinaram a ela como pular corda, e ela ficou muito feliz! Quando chegou em casa, ela escreveu sobre sua nova habilidade no diário. Lívia teve um dia divertido com seus amigos e aprendeu algo novo. Fim.
+PREDIÇÃO
+Era uma vez, uma menina muito bonita chamada Lívia. Ela tinha um diário onde escrevia sobre o seu dia. Um dia, Lívia foi ao parque e viu seus amigos pulando. Ela queria se juntar a eles, mas não sabia como pular. Seus amigos a ensinaram a pular e ela ficou muito feliz! Quando chegou em casa, ela escreveu sobre sua nova habilidade no diário. Lívia teve um dia divertido com seus amigos e aprendeu algo novo. Fim.
+
+EXEMPLO 6
+INGLÊS
+One day, Tommy and his Daddy were playing in the garden.
+ Daddy had an enormous task to do in the garden, scattering the seeds. He spread out a pile of seeds on the ground. 
+
+Tommy said to Daddy, "What are you doing?"
+
+Daddy said, "I'm scattering the seeds so that flowers can grow in the garden."
+
+Tommy asked, "Can I help?"
+
+Daddy said, "Sure! We'll scatter the seeds together!"
+
+Together, Daddy and Tommy scattered the seeds all over the garden. It was an enormous task, but they were having lots of fun. When they finished, Daddy smiled and said, "We did it! Now it's time for lunch."
+
+Tommy and Daddy went into the house for lunch, proud of the enormous task they had accomplished together.
+REFERÊNCIA
+Um dia, Tommy e seu pai estavam brincando no jardim.
+
+O pai tinha uma tarefa enorme a realizar no jardim: espalhar as sementes. Ele espalhou uma pilha de sementes no chão.
+
+Tommy perguntou ao pai: "O que você está fazendo?"
+
+O pai respondeu: "Estou espalhando as sementes para que as flores possam crescer no jardim."
+
+Tommy perguntou: "Posso ajudar?"
+
+O pai respondeu: "Claro! Vamos espalhar as sementes juntos!"
+
+Juntos, o pai e Tommy espalharam as sementes por todo o jardim. Era uma tarefa enorme, mas eles estavam se divertindo muito. Quando terminaram, o pai sorriu e disse: "Conseguimos! Agora é hora do almoço."
+
+Tommy e seu pai foram para dentro de casa para o almoço, orgulhosos da tarefa enorme que haviam realizado juntos.
+PREDIÇÃO
+Um dia, Tommy e seu pai estavam brincando no jardim.
+
+O pai tinha uma tarefa enorme: espalhar as sementes no jardim. Ele espalhou uma pilha de sementes no chão.
+
+Tommy perguntou ao pai: "O que você está fazendo?"
+
+O pai respondeu: "Estou espalhando as sementes para que as flores possam crescer no jardim."
+
+Tommy perguntou: "Posso ajudar?"
+
+O pai respondeu: "Claro! Vamos espalhar as sementes juntos!"
+
+Juntos, o pai e Tommy espalharam as sementes por todo o jardim. Era uma tarefa enorme, mas eles estavam se divertindo muito. Quando terminaram, o pai sorriu e disse: "Conseguimos! Agora é hora do almoço."
+
+Tommy e seu pai foram para dentro de casa para o almoço, orgulhosos da tarefa enorme que haviam realizado juntos.
+
+EXEMPLO 7
+INGLÊS
+Once upon a time there was a boy. He was 3 years old. His name was Tommy. Tommy was troubled. He had a toy gun. It was his favorite toy. 
+
+One night Tommy was playing with his gun. He wanted to keep it safe. So he decided to put it in a box. 
+
+But Tommy accidentally left the box outside in the rain. The next morning, Tommy realized the gun was wet. He started crying and his mommy came over to help. 
+
+Mommy used an old towel to dry the gun. She shined it and cleaned it up until it was just like new. Tommy was very happy and his troubles went away. 
+
+And they all lived happily ever after.
+REFERÊNCIA
+Era uma vez um menino. Ele tinha 3 anos. Seu nome era Tommy. Tommy estava preocupado. Ele tinha uma arma de brinquedo. Era seu brinquedo favorito.
+
+Uma noite, Tommy estava brincando com sua arma. Ele queria mantê-la segura. Então, ele decidiu colocá-la em uma caixa.
+
+Mas, Tommy acidentalmente deixou a caixa do lado de fora, na chuva. Na manhã seguinte, Tommy percebeu que a arma estava molhada. Ele começou a chorar e sua mãe veio ajudá-lo.
+
+A mãe usou uma toalha velha para secar a arma. Ela a limpou e a secou até que estivesse como nova. Tommy ficou muito feliz e seus problemas desapareceram.
+
+E eles viveram felizes para sempre.
+PREDIÇÃO
+Era uma vez um menino. Ele tinha 3 anos. Seu nome era Tommy. Tommy estava preocupado. Ele tinha uma arma de brinquedo. Era seu brinquedo favorito.
+
+Uma noite, Tommy estava brincando com sua arma. Ele queria mantê-la segura. Então, ele decidiu colocá-la em uma caixa.
+
+Mas, Tommy deixou a caixa do lado de fora, na chuva. Na manhã seguinte, Tommy percebeu que a arma estava molhada. Ele começou a chorar e sua mãe veio ajudá-lo.
+
+A mãe usou uma toalha velha para secar a arma. Ela a limpou e a limpou até que ela estivesse como nova. Tommy ficou muito feliz e seus problemas desapareceram.
+
+E eles viveram felizes para sempre.
+
+EXEMPLO 8
+INGLÊS
+Once there was a baby who was very sleepy. She wanted to go and see the stadium, but she was too sleepy to walk. So she decided to crawl instead. She crawled and crawled until she arrived at the stadium. There were lots of people there and she was so excited! She crawled around and around to explore the stadium and she was very happy. When she was done exploring, she curled up in a corner and fell asleep. She was so happy and content after her adventure at the stadium.
+REFERÊNCIA
+Havia uma vez um bebê que estava muito cansado. Ele queria ir ao estádio, mas estava muito sonolento para andar. Então, ele decidiu rastejar em vez disso. Ele rastejou e rastejou até chegar ao estádio. Lá havia muitas pessoas e ele ficou muito animado! Ele rastejou de um lado para o outro para explorar o estádio e ficou muito feliz. Quando terminou de explorar, ele se enrolou em um canto e adormeceu. Ele estava muito feliz e satisfeito após sua aventura no estádio.
+PREDIÇÃO
+Havia uma vez um bebê que estava muito cansado. Ele queria ir ao estádio, mas estava tão cansado que não conseguia andar. Então, ele decidiu rastejar em vez disso. Ele rastejou e rastejou até chegar ao estádio. Lá havia muitas pessoas e ele ficou muito animado! Ele rastejou de um lado para o outro para explorar o estádio e ficou muito feliz. Quando terminou de explorar, ele se enrolou em um canto e adormeceu. Ele estava muito feliz e satisfeito após sua aventura no estádio.
+
+EXEMPLO 9
+INGLÊS
+Once, Mrs. Miller had a nice bedroom. It included a bed, a desk and chair, a bookshelf and a nightstand. Everyday after work, Mrs. Miller would come home and relax in her bedroom. It was so cozy and peaceful. 
+
+One day, Mrs. Miller decided that she wanted to make her bedroom even nicer. She went to the store and bought a whole bunch of fun things, like pillows and blankets and teddy bears. 
+
+When she came home and put everything in her bedroom, it was really exciting. The colors were so vibrant and there were so many cool things to look at and play with. Mrs. Miller was so happy with her nice bedroom!
+REFERÊNCIA
+Em algum momento, a Sra. Miller tinha um quarto agradável. Ele incluía uma cama, uma escrivaninha e uma cadeira, uma estante e uma mesinha de cabeceira. Todos os dias, após o trabalho, a Sra. Miller voltava para casa e relaxava em seu quarto. Era um lugar muito aconchegante e tranquilo.
+
+Um dia, a Sra. Miller decidiu que queria tornar seu quarto ainda mais agradável. Ela foi à loja e comprou várias coisas divertidas, como almofadas, cobertores e ursinhos de pelúcia.
+
+Quando ela voltou para casa e colocou tudo no seu quarto, foi muito emocionante. As cores eram vibrantes e havia muitas coisas interessantes para observar e brincar. A Sra. Miller ficou muito feliz com seu quarto agradável!
+PREDIÇÃO
+Em uma ocasião, a Sra. Miller tinha um quarto muito agradável. Incluía uma cama, uma escrivaninha e uma estante, uma estante e uma mesinha de cabeceira. Todos os dias, após o trabalho, a Sra. Miller voltava para casa e relaxava em seu quarto. Era um lugar muito aconchegante e tranquilo.
+
+Um dia, a Sra. Miller decidiu que queria deixar seu quarto ainda mais bonito. Ela foi à loja e comprou várias coisas divertidas, como almofadas, cobertores e ursinhos de pelúcia.
+
+Quando chegou em casa e colocou tudo no seu quarto, ficou realmente emocionante. As cores eram vibrantes e havia muitas coisas interessantes para observar e brincar. A Sra. Miller estava muito feliz com seu quarto agradável!
+
+EXEMPLO 10
+INGLÊS
+Once upon a time there was a red paper. It wanted to escape so it could explore the world. Every day it waved to the wind, hoping it would come and help it get away. One day, the wind felt sorry for the paper. He came and blew the paper away and away it sailed! It saw mountains, rivers and fields of flowers. It saw birds in the sky, children playing and animals running. The paper was so happy and excited to see all the things in the world. It waved goodbye to the wind and thanked him for helping it escape. The wind smiled and waved back, happy that the paper could have its adventure. The paper went on its way, exploring the world!
+REFERÊNCIA
+Era uma vez um pedaço de papel vermelho. Ele queria escapar para poder explorar o mundo. Todos os dias, ele acenava para o vento, na esperança de que ele chegasse e o ajudasse a fugir. Um dia, o vento sentiu pena do papel. Ele veio e soprou o papel, que voou para longe! Ele viu montanhas, rios e campos de flores. Ele viu pássaros no céu, crianças brincando e animais correndo. O papel ficou muito feliz e animado ao ver todas as coisas no mundo. Ele se despediu do vento e agradeceu por tê-lo ajudado a escapar. O vento sorriu e acenou de volta, feliz por o papel ter tido sua aventura. O papel continuou sua jornada, explorando o mundo!
+PREDIÇÃO
+Era uma vez um pedaço de papel vermelho. Ele queria escapar para poder explorar o mundo. Todos os dias, ele acenava para o vento, na esperança de que ele viesse e o ajudasse a escapar. Um dia, o vento sentiu pena do papel. Ele veio e levou o papel, e ele partiu! Ele viu montanhas, rios e campos de flores. Viu pássaros no céu, crianças brincando e animais correndo. O papel ficou muito feliz e animado em ver tudo o que havia no mundo. Ele acenou para o vento e agradeceu por ajudá-lo a escapar. O vento sorriu e acenou de volta, feliz por o papel ter tido sua aventura. O papel continuou sua jornada, explorando o mundo!
+
+Métricas de geração: {
+  "num_samples": 200,
+  "bleu": 74.4,
+  "chrf": 82.38
+}

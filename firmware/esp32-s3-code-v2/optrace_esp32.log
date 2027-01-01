@@ -1,0 +1,322 @@
+Script started on 2026-12-26 13:30:01-03:00 [COMMAND="pio device monitor -e esp32s3" TERM="xterm-256color" TTY="/dev/pts/3" COLUMNS="123" LINES="13"]
+--- forcing DTR inactive
+--- forcing RTS inactive
+--- Terminal on /dev/ttyUSB0 | 115200 8-N-1
+--- Available filters and text transformations: debug, default, direct, esp32_exception_decoder, hexlify, log2file, nocontrol, printable, send_on_enter, time
+--- More details at https://bit.ly/pio-monitor-filters
+--- Quit: Ctrl+C | Menu: Ctrl+T | Help: Ctrl+T followed by Ctrl+H
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x1710
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31d4
+entry 0x403c8944
+I (25) boot: ESP-IDF 5.5.0 2nd stage bootloader
+I (25) boot: compile time Dec 26 2026 12:39:18
+I (25) boot: Multicore bootloader
+I (25) boot: chip revision: v0.2
+I (28) boot: efuse block revision: v1.3
+I (31) qio_mode: Enabling default flash chip QIO
+I (36) boot.esp32s3: Boot SPI Speed : 80MHz
+I (40) boot.esp32s3: SPI Mode       : QIO
+I (43) boot.esp32s3: SPI Flash Size : 16MB
+I (47) boot: Enabling RNG early entropy source...
+I (52) boot: Partition Table:
+I (54) boot: ## Label            Usage          Type ST Offset   Length
+I (61) boot:  0 nvs              WiFi data        01 02 00009000 00005000
+I (67) boot:  1 otadata          OTA data         01 00 0000e000 00002000
+I (74) boot:  2 app              OTA app          00 10 00010000 00600000
+I (80) boot:  3 littlefs         Unknown data     01 83 00610000 009e0000
+I (87) boot:  4 coredump         Unknown data     01 03 00ff0000 00010000
+I (93) boot: End of partition table
+I (97) esp_image: segment 0: paddr=00010020 vaddr=3c0c0020 size=23198h (143768) map
+I (125) esp_image: segment 1: paddr=000331c0 vaddr=3fc9c000 size=0517ch ( 20860) load
+I (129) esp_image: segment 2: paddr=00038344 vaddr=40374000 size=07cd4h ( 31956) load
+I (136) esp_image: segment 3: paddr=00040020 vaddr=42000020 size=bcf14h (773908) map
+I (251) esp_image: segment 4: paddr=000fcf3c vaddr=4037bcd4 size=102e0h ( 66272) load
+I (264) esp_image: segment 5: paddr=0010d224 vaddr=600fe000 size=00020h (    32) load
+I (274) boot: Loaded app from partition at offset 0x10000
+I (274) boot: Disabling RNG early entropy source...
+I (284) octal_psram: vendor id    : 0x0d (AP)
+I (285) octal_psram: dev id       : 0x02 (generation 3)
+I (285) octal_psram: density      : 0x03 (64 Mbit)
+I (287) octal_psram: good-die     : 0x01 (Pass)
+I (291) octal_psram: Latency      : 0x01 (Fixed)
+I (295) octal_psram: VCC          : 0x01 (3V)
+I (299) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (304) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (309) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (314) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (319) octal_psram: DriveStrength: 0x00 (1/1)
+I (324) MSPI Timing: PSRAM timing tuning index: 5
+I (328) esp_psram: Found 8MB PSRAM device
+I (331) esp_psram: Speed: 80MHz
+I (334) cpu_start: Multicore app
+I (770) esp_psram: SPI SRAM memory test OK
+I (778) cpu_start: Pro cpu start user code
+I (778) cpu_start: cpu freq: 240000000 Hz
+I (779) app_init: Application information:
+I (779) app_init: Project name:     tinystories_translator_esp32s3
+I (784) app_init: App version:      0131930-dirty
+I (789) app_init: Compile time:     Dec 26 2026 12:35:16
+I (794) app_init: ELF file SHA256:  2aef2cc58...
+I (798) app_init: ESP-IDF:          5.5.0
+I (802) efuse_init: Min chip rev:     v0.0
+I (806) efuse_init: Max chip rev:     v0.99 
+I (810) efuse_init: Chip rev:         v0.2
+I (814) heap_init: Initializing. RAM available for dynamic allocation:
+I (820) heap_init: At 3FCAA2D8 len 0003F438 (253 KiB): RAM
+I (825) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (830) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (835) heap_init: At 600FE020 len 00001FC8 (7 KiB): RTCRAM
+I (841) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+I (848) spi_flash: detected chip: generic
+I (851) spi_flash: flash io: qio
+I (854) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (860) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (867) main_task: Started on CPU0
+I (897) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (897) main_task: Calling app_main()
+
+=== TinyStories EN-PT INT8 TensorFlow Lite WiFi API (ESP-IDF) ===
+ESP-NN dual-core: ativo
+Free heap (geral): 8680307 bytes
+Free PSRAM: 8386156 bytes
+Free INTERNAL: 294151 bytes
+Largest PSRAM block: 8257536 bytes
+=== Montando LittleFS ===
+LittleFS montado: 10354688 bytes total, 1740800 bytes usados
+=== Conectando ao WiFi ===
+SSID: internet_Vini
+I (937) pp: pp rom version: e7ae62f
+I (937) net80211: net80211 rom version: e7ae62f
+I (947) wifi:wifi driver task: 3fceec50, prio:23, stack:6656, core=0
+I (957) wifi:wifi firmware version: f3dbad7
+I (957) wifi:wifi certification version: v7.0
+I (957) wifi:config NVS flash: enabled
+I (957) wifi:config nano formatting: disabled
+I (967) wifi:Init data frame dynamic rx buffer num: 32
+I (967) wifi:Init static rx mgmt buffer num: 5
+I (967) wifi:Init management short buffer num: 32
+I (977) wifi:Init dynamic tx buffer num: 32
+I (977) wifi:Init static tx FG buffer num: 2
+I (987) wifi:Init static rx buffer size: 1600
+I (987) wifi:Init static rx buffer num: 10
+I (997) wifi:Init dynamic rx buffer num: 32
+I (997) wifi_init: rx ba win: 6
+I (997) wifi_init: accept mbox: 6
+I (997) wifi_init: tcpip mbox: 32
+I (1007) wifi_init: udp mbox: 6
+I (1007) wifi_init: tcp mbox: 6
+I (1007) wifi_init: tcp tx win: 5760
+I (1017) wifi_init: tcp rx win: 5760
+I (1017) wifi_init: tcp mss: 1440
+I (1017) wifi_init: WiFi IRAM OP enabled
+I (1027) wifi_init: WiFi RX IRAM OP enabled
+W (1027) wifi:Password length matches WPA2 standards, authmode threshold changes from OPEN to WPA2
+I (1037) phy_init: phy_version 701,f4f1da3a,Mar  3 2025,15:50:10
+I (1077) wifi:mode : sta (94:a9:90:31:cf:68)
+I (1077) wifi:enable tsf
+I (1077) wifi:new:<6,2>, old:<1,0>, ap:<255,255>, sta:<6,2>, prof:1, snd_ch_cfg:0x0
+I (1087) wifi:state: init -> auth (0xb0)
+I (1087) wifi:state: auth -> assoc (0x0)
+I (1097) wifi:state: assoc -> run (0x10)
+I (1197) wifi:connected with internet_Vini, aid = 1, channel 6, 40D, bssid = 74:6f:88:ef:1f:27
+I (1197) wifi:security: WPA2-PSK, phy: bgn, rssi: -20
+I (1197) wifi:pm start, type: 1
+
+I (1197) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (1207) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (1257) wifi:AP's beacon interval = 102400 us, DTIM period = 1
+I (3317) wifi:<ba-add>idx:0 (ifx:0, 74:6f:88:ef:1f:27), tid:6, ssn:2, winSize:64
+I (4517) esp_netif_handlers: sta ip: 192.168.10.12, mask: 255.255.255.0, gw: 192.168.10.1
+WiFi conectado! IP: 192.168.10.12 Porta: 80
+=== Inicializando TinyStories EN-PT INT8 ===
+BpeEncoder carregado: vocab=4096 merges=3976
+BpeDecoder carregado: vocab=4096
+Encoder pronto | modelo=376008 B | arena=67832/262144 B
+Decoder pronto | modelo=816152 B | arena=137656/393216 B
+=== Inicializacao concluida ===
+Free heap (geral): 6547475 bytes
+Free PSRAM: 6305188 bytes
+Free INTERNAL: 242287 bytes
+Largest PSRAM block: 6291456 bytes
+=== Servidor HTTP iniciado ===
+I (5777) main_task: Returned from app_main()
+I (12137) wifi:<ba-add>idx:1 (ifx:0, 74:6f:88:ef:1f:27), tid:0, ssn:1, winSize:64
+EN: Once upon a time there was a little cat who loved to play in the park.
+OPTRACE op=0 name=QUANTIZE tensor=43 bytes=64 hash=dde93545 min=-128 max=0 sum=-5760
+OPTRACE op=1 name=GATHER tensor=44 bytes=4096 hash=cb51dc00 min=-12 max=8 sum=-4685
+OPTRACE op=2 name=MUL tensor=45 bytes=4096 hash=b08df96d min=-89 max=71 sum=-8808
+OPTRACE op=3 name=ADD tensor=46 bytes=4096 hash=f113f198 min=-80 max=72 sum=8525
+OPTRACE op=4 name=FULLY_CONNECTED tensor=47 bytes=4096 hash=62247194 min=-126 max=127 sum=11549
+OPTRACE op=5 name=RESHAPE tensor=48 bytes=4096 hash=62247194 min=-126 max=127 sum=11549
+OPTRACE op=6 name=FULLY_CONNECTED tensor=49 bytes=4096 hash=5ae82a5f min=-111 max=116 sum=31412
+OPTRACE op=7 name=RESHAPE tensor=50 bytes=4096 hash=5ae82a5f min=-111 max=116 sum=31412
+OPTRACE op=8 name=FULLY_CONNECTED tensor=51 bytes=4096 hash=15c0bc0 min=-123 max=96 sum=-40155
+OPTRACE op=9 name=RESHAPE tensor=52 bytes=4096 hash=15c0bc0 min=-123 max=96 sum=-40155
+OPTRACE op=10 name=TRANSPOSE tensor=53 bytes=4096 hash=2baf16d8 min=-126 max=127 sum=11549
+OPTRACE op=11 name=TRANSPOSE tensor=54 bytes=4096 hash=7c2c15e7 min=-111 max=116 sum=31412
+OPTRACE op=12 name=BATCH_MATMUL tensor=55 bytes=16384 hash=c0360f7d min=-105 max=118 sum=-13568
+OPTRACE op=13 name=MUL tensor=56 bytes=16384 hash=c0360f7d min=-105 max=118 sum=-13568
+OPTRACE op=14 name=ADD tensor=57 bytes=16384 hash=c0360f7d min=-105 max=118 sum=-13568
+OPTRACE op=15 name=SOFTMAX tensor=58 bytes=16384 hash=5889b8b1 min=-128 max=64 sum=-2031772
+OPTRACE op=16 name=TRANSPOSE tensor=59 bytes=4096 hash=dda0de20 min=-123 max=96 sum=-40155
+OPTRACE op=17 name=BATCH_MATMUL tensor=60 bytes=4096 hash=71fdd68f min=-88 max=110 sum=58068
+OPTRACE op=18 name=TRANSPOSE tensor=61 bytes=4096 hash=f7c755ff min=-88 max=110 sum=58068
+OPTRACE op=19 name=RESHAPE tensor=62 bytes=4096 hash=f7c755ff min=-88 max=110 sum=58068
+OPTRACE op=20 name=FULLY_CONNECTED tensor=63 bytes=4096 hash=3a35f832 min=-30 max=31 sum=-14845
+OPTRACE op=21 name=ADD tensor=64 bytes=4096 hash=1d0303c1 min=-75 max=69 sum=-6246
+OPTRACE op=22 name=MEAN tensor=65 bytes=64 hash=1166ecb4 min=-123 max=127 sum=7439
+OPTRACE op=23 name=SUB tensor=66 bytes=4096 hash=6bc54bb3 min=-68 max=71 sum=-3694
+OPTRACE op=24 name=MUL tensor=67 bytes=4096 hash=bc3a71f9 min=-128 max=-47 sum=-513948
+OPTRACE op=25 name=MEAN tensor=68 bytes=64 hash=5400c1cf min=-120 max=-51 sum=-6732
+OPTRACE op=26 name=ADD tensor=69 bytes=64 hash=5400c1cf min=-120 max=-51 sum=-6732
+OPTRACE op=27 name=RSQRT tensor=70 bytes=64 hash=c877e8cb min=4 max=127 sum=6644
+OPTRACE op=28 name=MUL tensor=71 bytes=4096 hash=b2131779 min=-85 max=95 sum=-11498
+OPTRACE op=29 name=MUL tensor=72 bytes=4096 hash=810a9d37 min=-128 max=110 sum=-153822
+OPTRACE op=30 name=ADD tensor=73 bytes=4096 hash=aac3b663 min=-128 max=85 sum=-194710
+OPTRACE op=31 name=FULLY_CONNECTED tensor=74 bytes=8192 hash=5f570f2b min=-128 max=121 sum=-914978
+OPTRACE op=32 name=FULLY_CONNECTED tensor=75 bytes=4096 hash=c63c58a9 min=-111 max=113 sum=33354
+OPTRACE op=33 name=ADD tensor=76 bytes=4096 hash=2ce9f170 min=-128 max=99 sum=-194479
+OPTRACE op=34 name=MEAN tensor=77 bytes=64 hash=c23f8ba3 min=-128 max=116 sum=-3944
+OPTRACE op=35 name=SUB tensor=78 bytes=4096 hash=aa0bcb33 min=-128 max=98 sum=-192406
+OPTRACE op=36 name=MUL tensor=79 bytes=4096 hash=aed47353 min=-128 max=49 sum=-516918
+OPTRACE op=37 name=MEAN tensor=80 bytes=64 hash=ef3ca18a min=-96 max=61 sum=-3593
+OPTRACE op=38 name=ADD tensor=81 bytes=64 hash=ef3ca18a min=-96 max=61 sum=-3593
+OPTRACE op=39 name=RSQRT tensor=82 bytes=64 hash=e619052c min=-67 max=20 sum=-1595
+OPTRACE op=40 name=MUL tensor=83 bytes=4096 hash=ab3447d6 min=-120 max=121 sum=-36695
+OPTRACE op=41 name=MUL tensor=84 bytes=4096 hash=c281e697 min=-128 max=109 sum=-130436
+OPTRACE op=42 name=ADD tensor=85 bytes=4096 hash=903feab0 min=-22 max=67 sum=45745
+OPTRACE op=43 name=FULLY_CONNECTED tensor=86 bytes=4096 hash=4e8cce8d min=-128 max=122 sum=10732
+OPTRACE op=44 name=RESHAPE tensor=87 bytes=4096 hash=4e8cce8d min=-128 max=122 sum=10732
+OPTRACE op=45 name=FULLY_CONNECTED tensor=88 bytes=4096 hash=dbf152c2 min=-128 max=120 sum=-46573
+OPTRACE op=46 name=RESHAPE tensor=89 bytes=4096 hash=dbf152c2 min=-128 max=120 sum=-46573
+OPTRACE op=47 name=FULLY_CONNECTED tensor=90 bytes=4096 hash=b4b4e86d min=-82 max=80 sum=27946
+OPTRACE op=48 name=RESHAPE tensor=91 bytes=4096 hash=b4b4e86d min=-82 max=80 sum=27946
+OPTRACE op=49 name=TRANSPOSE tensor=92 bytes=4096 hash=e43dd929 min=-128 max=122 sum=10732
+OPTRACE op=50 name=TRANSPOSE tensor=93 bytes=4096 hash=54891efe min=-128 max=120 sum=-46573
+OPTRACE op=51 name=BATCH_MATMUL tensor=94 bytes=16384 hash=6b2bdf59 min=-117 max=127 sum=-236654
+OPTRACE op=52 name=MUL tensor=95 bytes=16384 hash=6b2bdf59 min=-117 max=127 sum=-236654
+OPTRACE op=53 name=ADD tensor=96 bytes=16384 hash=6b2bdf59 min=-117 max=127 sum=-236654
+OPTRACE op=54 name=SOFTMAX tensor=97 bytes=16384 hash=ad87779e min=-128 max=73 sum=-2031799
+OPTRACE op=55 name=TRANSPOSE tensor=98 bytes=4096 hash=ac13ad81 min=-82 max=80 sum=27946
+OPTRACE op=56 name=BATCH_MATMUL tensor=99 bytes=4096 hash=b37763d3 min=-114 max=95 sum=12976
+OPTRACE op=57 name=TRANSPOSE tensor=100 bytes=4096 hash=8d450fdf min=-114 max=95 sum=12976
+OPTRACE op=58 name=RESHAPE tensor=101 bytes=4096 hash=8d450fdf min=-114 max=95 sum=12976
+OPTRACE op=59 name=FULLY_CONNECTED tensor=102 bytes=4096 hash=31954e35 min=-30 max=73 sum=74528
+OPTRACE op=60 name=ADD tensor=103 bytes=4096 hash=1ac65d95 min=-39 max=68 sum=50986
+OPTRACE op=61 name=MEAN tensor=104 bytes=64 hash=9f2f025f min=-79 max=97 sum=2156
+OPTRACE op=62 name=SUB tensor=105 bytes=4096 hash=6206824c min=-41 max=71 sum=45047
+OPTRACE op=63 name=MUL tensor=106 bytes=4096 hash=8063c5c9 min=-128 max=-80 sum=-516844
+OPTRACE op=64 name=MEAN tensor=107 bytes=64 hash=1967ad40 min=-96 max=-26 sum=-4617
+OPTRACE op=65 name=ADD tensor=108 bytes=64 hash=1967ad40 min=-96 max=-26 sum=-4617
+OPTRACE op=66 name=RSQRT tensor=109 bytes=64 hash=f07fce0a min=0 max=101 sum=3173
+OPTRACE op=67 name=MUL tensor=110 bytes=4096 hash=95ab20ed min=-88 max=108 sum=-4094
+OPTRACE op=68 name=MUL tensor=111 bytes=4096 hash=10c13a10 min=-108 max=117 sum=-79785
+OPTRACE op=69 name=ADD tensor=112 bytes=4096 hash=30010b08 min=-110 max=96 sum=-131941
+OPTRACE op=70 name=FULLY_CONNECTED tensor=113 bytes=8192 hash=40fe4143 min=-128 max=1 sum=-988938
+OPTRACE op=71 name=FULLY_CONNECTED tensor=114 bytes=4096 hash=d2f10b0 min=-128 max=75 sum=62693
+OPTRACE op=72 name=ADD tensor=115 bytes=4096 hash=43dc6dbd min=-98 max=111 sum=-135578
+OPTRACE op=73 name=MEAN tensor=116 bytes=64 hash=2091c05f min=-128 max=89 sum=-1408
+OPTRACE op=74 name=SUB tensor=117 bytes=4096 hash=c6a4ab84 min=-97 max=111 sum=-135111
+OPTRACE op=75 name=MUL tensor=118 bytes=4096 hash=606ed2d0 min=-128 max=78 sum=-515595
+OPTRACE op=76 name=MEAN tensor=119 bytes=64 hash=f97c30e5 min=-57 max=80 sum=-1058
+OPTRACE op=77 name=ADD tensor=120 bytes=64 hash=f97c30e5 min=-57 max=80 sum=-1058
+OPTRACE op=78 name=RSQRT tensor=121 bytes=64 hash=ef2aa8f5 min=-29 max=41 sum=642
+OPTRACE op=79 name=MUL tensor=122 bytes=4096 hash=171d4a29 min=-115 max=98 sum=-131020
+OPTRACE op=80 name=MUL tensor=123 bytes=4096 hash=854162e7 min=-128 max=118 sum=-134066
+OPTRACE op=81 name=ADD tensor=124 bytes=4096 hash=51ef4af0 min=-128 max=118 sum=-138269
+OPTRACE op=82 name=DEQUANTIZE tensor=125 bytes=16384 hash=46073861 min=0 max=0 sum=0
+PT: Era uma vez um gato chamado gato que adorava brincar no parque .
+Translate OK | src=19 | gen=13 | enc=671.7ms | dec=4493.9ms | total=5169.3ms | psram=6305188
+OPTRACE op=0 name=QUANTIZE tensor=43 bytes=64 hash=dde93545 min=-128 max=0 sum=-5760
+OPTRACE op=1 name=GATHER tensor=44 bytes=4096 hash=cb51dc00 min=-12 max=8 sum=-4685
+OPTRACE op=2 name=MUL tensor=45 bytes=4096 hash=b08df96d min=-89 max=71 sum=-8808
+OPTRACE op=3 name=ADD tensor=46 bytes=4096 hash=f113f198 min=-80 max=72 sum=8525
+OPTRACE op=4 name=FULLY_CONNECTED tensor=47 bytes=4096 hash=62247194 min=-126 max=127 sum=11549
+OPTRACE op=5 name=RESHAPE tensor=48 bytes=4096 hash=62247194 min=-126 max=127 sum=11549
+OPTRACE op=6 name=FULLY_CONNECTED tensor=49 bytes=4096 hash=5ae82a5f min=-111 max=116 sum=31412
+OPTRACE op=7 name=RESHAPE tensor=50 bytes=4096 hash=5ae82a5f min=-111 max=116 sum=31412
+OPTRACE op=8 name=FULLY_CONNECTED tensor=51 bytes=4096 hash=15c0bc0 min=-123 max=96 sum=-40155
+OPTRACE op=9 name=RESHAPE tensor=52 bytes=4096 hash=15c0bc0 min=-123 max=96 sum=-40155
+OPTRACE op=10 name=TRANSPOSE tensor=53 bytes=4096 hash=2baf16d8 min=-126 max=127 sum=11549
+OPTRACE op=11 name=TRANSPOSE tensor=54 bytes=4096 hash=7c2c15e7 min=-111 max=116 sum=31412
+OPTRACE op=12 name=BATCH_MATMUL tensor=55 bytes=16384 hash=c0360f7d min=-105 max=118 sum=-13568
+OPTRACE op=13 name=MUL tensor=56 bytes=16384 hash=c0360f7d min=-105 max=118 sum=-13568
+OPTRACE op=14 name=ADD tensor=57 bytes=16384 hash=c0360f7d min=-105 max=118 sum=-13568
+OPTRACE op=15 name=SOFTMAX tensor=58 bytes=16384 hash=5889b8b1 min=-128 max=64 sum=-2031772
+OPTRACE op=16 name=TRANSPOSE tensor=59 bytes=4096 hash=dda0de20 min=-123 max=96 sum=-40155
+OPTRACE op=17 name=BATCH_MATMUL tensor=60 bytes=4096 hash=71fdd68f min=-88 max=110 sum=58068
+OPTRACE op=18 name=TRANSPOSE tensor=61 bytes=4096 hash=f7c755ff min=-88 max=110 sum=58068
+OPTRACE op=19 name=RESHAPE tensor=62 bytes=4096 hash=f7c755ff min=-88 max=110 sum=58068
+OPTRACE op=20 name=FULLY_CONNECTED tensor=63 bytes=4096 hash=3a35f832 min=-30 max=31 sum=-14845
+OPTRACE op=21 name=ADD tensor=64 bytes=4096 hash=1d0303c1 min=-75 max=69 sum=-6246
+OPTRACE op=22 name=MEAN tensor=65 bytes=64 hash=1166ecb4 min=-123 max=127 sum=7439
+OPTRACE op=23 name=SUB tensor=66 bytes=4096 hash=6bc54bb3 min=-68 max=71 sum=-3694
+OPTRACE op=24 name=MUL tensor=67 bytes=4096 hash=bc3a71f9 min=-128 max=-47 sum=-513948
+OPTRACE op=25 name=MEAN tensor=68 bytes=64 hash=5400c1cf min=-120 max=-51 sum=-6732
+OPTRACE op=26 name=ADD tensor=69 bytes=64 hash=5400c1cf min=-120 max=-51 sum=-6732
+OPTRACE op=27 name=RSQRT tensor=70 bytes=64 hash=c877e8cb min=4 max=127 sum=6644
+OPTRACE op=28 name=MUL tensor=71 bytes=4096 hash=b2131779 min=-85 max=95 sum=-11498
+OPTRACE op=29 name=MUL tensor=72 bytes=4096 hash=810a9d37 min=-128 max=110 sum=-153822
+OPTRACE op=30 name=ADD tensor=73 bytes=4096 hash=aac3b663 min=-128 max=85 sum=-194710
+OPTRACE op=31 name=FULLY_CONNECTED tensor=74 bytes=8192 hash=5f570f2b min=-128 max=121 sum=-914978
+OPTRACE op=32 name=FULLY_CONNECTED tensor=75 bytes=4096 hash=c63c58a9 min=-111 max=113 sum=33354
+OPTRACE op=33 name=ADD tensor=76 bytes=4096 hash=2ce9f170 min=-128 max=99 sum=-194479
+OPTRACE op=34 name=MEAN tensor=77 bytes=64 hash=c23f8ba3 min=-128 max=116 sum=-3944
+OPTRACE op=35 name=SUB tensor=78 bytes=4096 hash=aa0bcb33 min=-128 max=98 sum=-192406
+OPTRACE op=36 name=MUL tensor=79 bytes=4096 hash=aed47353 min=-128 max=49 sum=-516918
+OPTRACE op=37 name=MEAN tensor=80 bytes=64 hash=ef3ca18a min=-96 max=61 sum=-3593
+OPTRACE op=38 name=ADD tensor=81 bytes=64 hash=ef3ca18a min=-96 max=61 sum=-3593
+OPTRACE op=39 name=RSQRT tensor=82 bytes=64 hash=e619052c min=-67 max=20 sum=-1595
+OPTRACE op=40 name=MUL tensor=83 bytes=4096 hash=ab3447d6 min=-120 max=121 sum=-36695
+OPTRACE op=41 name=MUL tensor=84 bytes=4096 hash=c281e697 min=-128 max=109 sum=-130436
+OPTRACE op=42 name=ADD tensor=85 bytes=4096 hash=903feab0 min=-22 max=67 sum=45745
+OPTRACE op=43 name=FULLY_CONNECTED tensor=86 bytes=4096 hash=4e8cce8d min=-128 max=122 sum=10732
+OPTRACE op=44 name=RESHAPE tensor=87 bytes=4096 hash=4e8cce8d min=-128 max=122 sum=10732
+OPTRACE op=45 name=FULLY_CONNECTED tensor=88 bytes=4096 hash=dbf152c2 min=-128 max=120 sum=-46573
+OPTRACE op=46 name=RESHAPE tensor=89 bytes=4096 hash=dbf152c2 min=-128 max=120 sum=-46573
+OPTRACE op=47 name=FULLY_CONNECTED tensor=90 bytes=4096 hash=b4b4e86d min=-82 max=80 sum=27946
+OPTRACE op=48 name=RESHAPE tensor=91 bytes=4096 hash=b4b4e86d min=-82 max=80 sum=27946
+OPTRACE op=49 name=TRANSPOSE tensor=92 bytes=4096 hash=e43dd929 min=-128 max=122 sum=10732
+OPTRACE op=50 name=TRANSPOSE tensor=93 bytes=4096 hash=54891efe min=-128 max=120 sum=-46573
+OPTRACE op=51 name=BATCH_MATMUL tensor=94 bytes=16384 hash=6b2bdf59 min=-117 max=127 sum=-236654
+OPTRACE op=52 name=MUL tensor=95 bytes=16384 hash=6b2bdf59 min=-117 max=127 sum=-236654
+OPTRACE op=53 name=ADD tensor=96 bytes=16384 hash=6b2bdf59 min=-117 max=127 sum=-236654
+OPTRACE op=54 name=SOFTMAX tensor=97 bytes=16384 hash=ad87779e min=-128 max=73 sum=-2031799
+OPTRACE op=55 name=TRANSPOSE tensor=98 bytes=4096 hash=ac13ad81 min=-82 max=80 sum=27946
+OPTRACE op=56 name=BATCH_MATMUL tensor=99 bytes=4096 hash=b37763d3 min=-114 max=95 sum=12976
+OPTRACE op=57 name=TRANSPOSE tensor=100 bytes=4096 hash=8d450fdf min=-114 max=95 sum=12976
+OPTRACE op=58 name=RESHAPE tensor=101 bytes=4096 hash=8d450fdf min=-114 max=95 sum=12976
+OPTRACE op=59 name=FULLY_CONNECTED tensor=102 bytes=4096 hash=31954e35 min=-30 max=73 sum=74528
+OPTRACE op=60 name=ADD tensor=103 bytes=4096 hash=1ac65d95 min=-39 max=68 sum=50986
+OPTRACE op=61 name=MEAN tensor=104 bytes=64 hash=9f2f025f min=-79 max=97 sum=2156
+OPTRACE op=62 name=SUB tensor=105 bytes=4096 hash=6206824c min=-41 max=71 sum=45047
+OPTRACE op=63 name=MUL tensor=106 bytes=4096 hash=8063c5c9 min=-128 max=-80 sum=-516844
+OPTRACE op=64 name=MEAN tensor=107 bytes=64 hash=1967ad40 min=-96 max=-26 sum=-4617
+OPTRACE op=65 name=ADD tensor=108 bytes=64 hash=1967ad40 min=-96 max=-26 sum=-4617
+OPTRACE op=66 name=RSQRT tensor=109 bytes=64 hash=f07fce0a min=0 max=101 sum=3173
+OPTRACE op=67 name=MUL tensor=110 bytes=4096 hash=95ab20ed min=-88 max=108 sum=-4094
+OPTRACE op=68 name=MUL tensor=111 bytes=4096 hash=10c13a10 min=-108 max=117 sum=-79785
+OPTRACE op=69 name=ADD tensor=112 bytes=4096 hash=30010b08 min=-110 max=96 sum=-131941
+OPTRACE op=70 name=FULLY_CONNECTED tensor=113 bytes=8192 hash=40fe4143 min=-128 max=1 sum=-988938
+OPTRACE op=71 name=FULLY_CONNECTED tensor=114 bytes=4096 hash=d2f10b0 min=-128 max=75 sum=62693
+OPTRACE op=72 name=ADD tensor=115 bytes=4096 hash=43dc6dbd min=-98 max=111 sum=-135578
+OPTRACE op=73 name=MEAN tensor=116 bytes=64 hash=2091c05f min=-128 max=89 sum=-1408
+OPTRACE op=74 name=SUB tensor=117 bytes=4096 hash=c6a4ab84 min=-97 max=111 sum=-135111
+OPTRACE op=75 name=MUL tensor=118 bytes=4096 hash=606ed2d0 min=-128 max=78 sum=-515595
+OPTRACE op=76 name=MEAN tensor=119 bytes=64 hash=f97c30e5 min=-57 max=80 sum=-1058
+OPTRACE op=77 name=ADD tensor=120 bytes=64 hash=f97c30e5 min=-57 max=80 sum=-1058
+OPTRACE op=78 name=RSQRT tensor=121 bytes=64 hash=ef2aa8f5 min=-29 max=41 sum=642
+OPTRACE op=79 name=MUL tensor=122 bytes=4096 hash=171d4a29 min=-115 max=98 sum=-131020
+OPTRACE op=80 name=MUL tensor=123 bytes=4096 hash=854162e7 min=-128 max=118 sum=-134066
+OPTRACE op=81 name=ADD tensor=124 bytes=4096 hash=51ef4af0 min=-128 max=118 sum=-138269
+OPTRACE op=82 name=DEQUANTIZE tensor=125 bytes=16384 hash=46073861 min=0 max=0 sum=0
+PT: Era uma vez um gato chamado gato que adorava brincar no parque .
+TranslateIDs OK | src=19 | gen=13 | enc=666.8ms | dec=4553.2ms | total=5224.1ms
+
+Script done on 2026-12-26 13:30:34-03:00 [COMMAND_EXIT_CODE="0"]
